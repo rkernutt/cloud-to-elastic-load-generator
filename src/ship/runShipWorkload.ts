@@ -537,9 +537,8 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
             let injIndexed = 0,
               injErrs = 0;
             const apmMetaInj = JSON.stringify({ create: { _index: APM_INDEX } });
-            const traceInjSubBatches = splitBySize(injDocs, () => apmMetaInj);
-            for (const batch of traceInjSubBatches) {
-              if (abortRef.current) break;
+            const sendTraceInjBatch = async (batch: LooseDoc[]): Promise<void> => {
+              if (!batch.length || abortRef.current) return;
               let sentDelta = 0;
               let errDelta = 0;
               try {
@@ -555,11 +554,29 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
                   );
                 }
               } catch (e: unknown) {
-                addLog(`  ✗ anomaly injection network error (${svc}): ${errMsg(e)}`, "error");
+                const msg = errMsg(e);
+                if (msg.includes("413") && batch.length > 1) {
+                  addLog(
+                    `  ⚠ anomaly batch too large (${batch.length} docs) — halving and retrying`,
+                    "warn"
+                  );
+                  const mid = Math.ceil(batch.length / 2);
+                  await sendTraceInjBatch(batch.slice(0, mid));
+                  await sendTraceInjBatch(batch.slice(mid));
+                  return;
+                }
+                addLog(`  ✗ anomaly injection network error (${svc}): ${msg}`, "error");
                 injErrs += batch.length;
                 errDelta = batch.length;
               }
               injFlush.add(sentDelta, errDelta);
+            };
+            const injChunk = Math.max(1, batchSize);
+            for (let i = 0; i < injDocs.length && !abortRef.current; i += injChunk) {
+              const slice = injDocs.slice(i, i + injChunk);
+              for (const batch of splitBySize(slice, () => apmMetaInj)) {
+                await sendTraceInjBatch(batch);
+              }
             }
             injFlush.done();
             addLog(
@@ -929,15 +946,15 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
           if (abortRef.current) break;
           let injIndexed = 0,
             injRealErrs = 0;
-          const injSubBatches = splitBySize(injDocs, (doc) => {
+          const injActionLine = (doc: LooseDoc) => {
             const { __dataset } = doc;
             const idx = __dataset
               ? config.formatDocDatasetIndex(indexPrefix, __dataset)
               : indexName;
             return JSON.stringify({ create: { _index: idx } });
-          });
-          for (const batch of injSubBatches) {
-            if (abortRef.current) break;
+          };
+          const sendInjBatch = async (batch: LooseDoc[]): Promise<void> => {
+            if (!batch.length || abortRef.current) return;
             const ndjsonPartsInj: string[] = [];
             for (const doc of batch) {
               const { __dataset, ...cleanDoc } = doc;
@@ -951,7 +968,6 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
                 "\n"
               );
             }
-            const ndjsonInj = ndjsonPartsInj.join("");
             let sentDelta = 0;
             let errDelta = 0;
             try {
@@ -960,7 +976,7 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
                 : await fetchWithRetry(`/proxy/_bulk`, {
                     method: "POST",
                     headers,
-                    body: ndjsonInj,
+                    body: ndjsonPartsInj.join(""),
                   });
               const json = (await res.json()) as {
                 error?: { reason?: string };
@@ -995,11 +1011,29 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
                 errDelta = errs;
               }
             } catch (e: unknown) {
-              addLog(`  ✗ anomaly injection network error (${svc}): ${errMsg(e)}`, "error");
+              const msg = errMsg(e);
+              if (msg.includes("413") && batch.length > 1) {
+                addLog(
+                  `  ⚠ anomaly batch too large (${batch.length} docs) — halving and retrying`,
+                  "warn"
+                );
+                const mid = Math.ceil(batch.length / 2);
+                await sendInjBatch(batch.slice(0, mid));
+                await sendInjBatch(batch.slice(mid));
+                return;
+              }
+              addLog(`  ✗ anomaly injection network error (${svc}): ${msg}`, "error");
               injRealErrs += batch.length;
               errDelta = batch.length;
             }
             injFlush.add(sentDelta, errDelta);
+          };
+          const injChunk = Math.max(1, batchSize);
+          for (let i = 0; i < injDocs.length && !abortRef.current; i += injChunk) {
+            const slice = injDocs.slice(i, i + injChunk);
+            for (const batch of splitBySize(slice, injActionLine)) {
+              await sendInjBatch(batch);
+            }
           }
           injFlush.done();
           addLog(
