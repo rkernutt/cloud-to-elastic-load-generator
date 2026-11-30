@@ -63,6 +63,7 @@ function findAccentServiceGroup(
 }
 
 interface ServicesPageProps {
+  cloudId: string;
   isTracesMode: boolean;
   eventType: string;
   selectedServices: string[];
@@ -95,6 +96,7 @@ interface ServicesPageProps {
 }
 
 export function ServicesPage({
+  cloudId,
   isTracesMode,
   eventType,
   selectedServices,
@@ -561,6 +563,7 @@ export function ServicesPage({
           />
         </div>
         <ServiceGrid
+          cloudId={cloudId}
           eventType={eventType}
           selectedServices={selectedServices}
           totalServices={gridTotalServices}

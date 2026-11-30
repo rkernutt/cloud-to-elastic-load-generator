@@ -41,7 +41,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM metrics-aws.ec2* | STATS avg_c = AVG(`aws.ec2.metrics.CPUUtilization.avg`) | EVAL `Avg CPU %` = ROUND(avg_c, 1)"
+            "query": "FROM metrics-aws.ec2_metrics* | EVAL cpu_pct = COALESCE(`host.cpu.usage` * 100, `aws.ec2.metrics.CPUUtilization.avg`) | STATS avg_c = AVG(cpu_pct) | EVAL `Avg CPU %` = ROUND(avg_c, 1)"
           },
           "metrics": [{ "type": "primary", "operation": "value", "column": "Avg CPU %" }]
         }
@@ -57,7 +57,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM metrics-aws.ec2* | STATS `Status Check Failures` = SUM(`aws.ec2.metrics.StatusCheckFailed.sum`)"
+            "query": "FROM metrics-aws.ec2_metrics* | STATS `Status Check Failures` = SUM(`aws.ec2.metrics.StatusCheckFailed.avg`)"
           },
           "metrics": [
             { "type": "primary", "operation": "value", "column": "Status Check Failures" }
@@ -151,7 +151,7 @@
               "type": "line",
               "dataset": {
                 "type": "esql",
-                "query": "FROM metrics-aws.ec2* | STATS net_in = SUM(`aws.ec2.metrics.NetworkIn.sum`), net_out = SUM(`aws.ec2.metrics.NetworkOut.sum`) BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
+                "query": "FROM metrics-aws.ec2_metrics* | EVAL bytes_in = COALESCE(`host.network.ingress.bytes`, `aws.ec2.metrics.NetworkIn.sum`), bytes_out = COALESCE(`host.network.egress.bytes`, `aws.ec2.metrics.NetworkOut.sum`) | STATS net_in = SUM(bytes_in), net_out = SUM(bytes_out) BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
               },
               "x": { "operation": "value", "column": "bucket" },
               "y": [

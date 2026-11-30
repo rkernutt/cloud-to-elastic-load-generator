@@ -3,6 +3,7 @@
  * Lambda, EC2, ECS/Fargate, EKS, AppRunner, Batch, ElasticBeanstalk, ECR.
  */
 
+import { randUUID } from "../../../helpers";
 import {
   REGIONS,
   ACCOUNTS,
@@ -114,73 +115,118 @@ const EC2_INSTANCE_TYPES = [
   "r5.large",
 ];
 
+/** CloudWatch basic-monitoring period. Matches the AWS integration default of 5m. */
+const EC2_PERIOD_MS = 300_000;
+const EC2_PERIOD_SEC = EC2_PERIOD_MS / 1000;
+
+/**
+ * Stats the `aws.ec2_metrics` mapping actually declares.
+ * The integration pipeline renames `CPUUtilization.avg` and the `*.sum` counters
+ * onto `host.*`. Extra keys (`count`, EBS*, MetadataNoToken) are not in that
+ * mapping, so a time-series data stream drops them.
+ */
+function ec2Avg(value: number): { avg: number } {
+  return { avg: Math.round(value) };
+}
+
+function ec2Sum(sum: number): { sum: number; rate: number } {
+  return { sum, rate: Math.round(sum / EC2_PERIOD_SEC) };
+}
+
 export function generateEc2Metrics(ts: string, er: number) {
   const { region, account } = pickCloudContext(REGIONS, ACCOUNTS);
   return sample(EC2_INSTANCE_TYPES, randInt(3, 10)).map((itype, idx) => {
     const instanceId = `i-${randHexId(17)}`;
+    const imageId = `ami-${randHexId(17)}`;
     const cpu = Math.random() < er ? jitter(80, 15, 60, 100) : jitter(30, 20, 1, 95);
     const isTInstance = /^t[0-9]/i.test(itype);
     const tUnlimited = isTInstance && Math.random() < 0.35;
-    const burstGp2 = Math.random() < 0.45;
-    return metricDoc(
+    const doc = metricDoc(
       ts,
       "ec2",
-      "aws.ec2",
+      "aws.ec2_metrics",
       region,
       account,
       {
         InstanceId: instanceId,
         InstanceType: itype,
+        ImageId: imageId,
         AutoScalingGroupName: `asg-${["web", "app", "worker", "api"][idx % 4]}-${region}`,
       },
       {
-        CPUUtilization: stat(dp(cpu)),
-        NetworkIn: counter(randInt(10_000, 500_000_000)),
-        NetworkOut: counter(randInt(5_000, 200_000_000)),
-        NetworkPacketsIn: counter(randInt(100, 500_000)),
-        NetworkPacketsOut: counter(randInt(100, 400_000)),
-        DiskReadBytes: counter(randInt(0, 50_000_000)),
-        DiskWriteBytes: counter(randInt(0, 80_000_000)),
-        DiskReadOps: counter(randInt(0, 5_000)),
-        DiskWriteOps: counter(randInt(0, 8_000)),
-        EBSReadOps: counter(randInt(0, 15_000)),
-        EBSWriteOps: counter(randInt(0, 25_000)),
-        EBSReadBytes: counter(randInt(0, 120_000_000)),
-        EBSWriteBytes: counter(randInt(0, 200_000_000)),
-        ...(burstGp2
-          ? {
-              "EBSIOBalance%": stat(
-                dp(Math.random() < er ? jitter(15, 12, 0, 100) : jitter(88, 10, 25, 100))
-              ),
-              "EBSByteBalance%": stat(
-                dp(Math.random() < er ? jitter(20, 15, 0, 100) : jitter(85, 12, 30, 100))
-              ),
-            }
-          : {}),
+        // 0–100. The EC2 metrics pipeline divides by 100 and renames this to host.cpu.usage.
+        CPUUtilization: ec2Avg(cpu),
+        NetworkIn: ec2Sum(randInt(10_000, 500_000_000)),
+        NetworkOut: ec2Sum(randInt(5_000, 200_000_000)),
+        NetworkPacketsIn: ec2Sum(randInt(100, 500_000)),
+        NetworkPacketsOut: ec2Sum(randInt(100, 400_000)),
+        DiskReadBytes: ec2Sum(randInt(0, 50_000_000)),
+        DiskWriteBytes: ec2Sum(randInt(0, 80_000_000)),
+        DiskReadOps: ec2Sum(randInt(0, 5_000)),
+        DiskWriteOps: ec2Sum(randInt(0, 8_000)),
         ...(isTInstance
           ? {
-              CPUCreditBalance: stat(
-                dp(Math.random() < er ? jitter(40, 35, 0, 576) : jitter(420, 120, 0, 576))
+              CPUCreditBalance: ec2Avg(
+                Math.random() < er ? jitter(40, 35, 0, 576) : jitter(420, 120, 0, 576)
               ),
-              CPUCreditUsage: stat(dp(jitter(2.5, 2, 0, 48))),
+              CPUCreditUsage: ec2Avg(jitter(2.5, 2, 0, 48)),
               ...(tUnlimited
                 ? {
-                    CPUSurplusCreditBalance: stat(
-                      dp(Math.random() < er ? jitter(8, 6, 0, 144) : jitter(0.5, 0.4, 0, 24))
+                    CPUSurplusCreditBalance: ec2Avg(
+                      Math.random() < er ? jitter(8, 6, 0, 144) : jitter(0.5, 0.4, 0, 24)
                     ),
-                    CPUSurplusCreditsCharged: counter(
+                    CPUSurplusCreditsCharged: ec2Avg(
                       Math.random() < er ? randInt(0, 120) : randInt(0, 8)
                     ),
                   }
                 : {}),
             }
           : {}),
-        StatusCheckFailed: counter(Math.random() < er * 0.3 ? 1 : 0),
-        StatusCheckFailed_Instance: counter(Math.random() < er * 0.2 ? 1 : 0),
-        StatusCheckFailed_System: counter(Math.random() < er * 0.1 ? 1 : 0),
-        MetadataNoToken: counter(randInt(0, 5)),
-      }
-    );
+        StatusCheckFailed: ec2Avg(Math.random() < er * 0.3 ? 1 : 0),
+        StatusCheckFailed_Instance: ec2Avg(Math.random() < er * 0.2 ? 1 : 0),
+        StatusCheckFailed_System: ec2Avg(Math.random() < er * 0.1 ? 1 : 0),
+      },
+      EC2_PERIOD_MS
+    ) as {
+      aws: {
+        ec2: {
+          dimensions?: Record<string, string>;
+          metrics: Record<string, unknown>;
+          instance?: Record<string, unknown>;
+        };
+        dimensions?: Record<string, string>;
+        cloudwatch?: { namespace: string };
+      };
+      cloud: {
+        instance?: { id: string };
+        machine?: { type: string };
+        availability_zone?: string;
+        [key: string]: unknown;
+      };
+      agent: Record<string, unknown>;
+      metricset: { name: string; period: number };
+      data_stream: { type: string; dataset: string; namespace: string };
+      event: { kind?: string; dataset: string; module: string };
+    };
+
+    // The integration stores dimensions at aws.dimensions (time-series dimensions
+    // and the dashboard's InstanceId filter). The pipeline copies InstanceId onto
+    // cloud.instance.id only from that path.
+    const dimensions = doc.aws.ec2.dimensions ?? {};
+    delete doc.aws.ec2.dimensions;
+    doc.aws.dimensions = dimensions;
+    doc.aws.cloudwatch = { namespace: "AWS/EC2" };
+    doc.aws.ec2.instance = {
+      image: { id: imageId },
+      state: { code: 16, name: "running" },
+      monitoring: { state: "disabled" },
+    };
+    doc.cloud.instance = { id: instanceId };
+    doc.cloud.machine = { type: itype };
+    doc.cloud.availability_zone = `${region}${["a", "b", "c"][idx % 3]}`;
+    doc.metricset.name = "cloudwatch";
+    doc.agent.id = randUUID();
+    return doc;
   });
 }
 

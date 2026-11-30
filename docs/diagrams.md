@@ -1,8 +1,8 @@
 # Cloud Loadgen for Elastic — Architecture Diagrams
 
-> **Catalog sizes (services · trace generators):** AWS **218 · 56**; GCP **136 · 58**; Azure **133 · 52**; Supporting **11** (see [README](../README.md)).
+> **Catalog sizes (services · trace generators):** AWS **220 · 63**; GCP **137 · 64**; Azure **134 · 57**; Supporting **11** (see [README](../README.md)).
 
-> **Installer assets (custom Kibana dashboards · ML anomaly jobs · alerting rules):** AWS **223 · 401 · 117**; GCP **135 · 182 · 62**; Azure **138 · 194 · 66** (**496** dashboards, **777** ML jobs, **245** rules total). Rules are defined in `installer/{aws,gcp,azure}-custom-rules/` (including Data & Analytics Pipeline rules plus Security Finding, IAM Privesc, and Data Exfil chains per cloud).
+> **Installer assets (custom Kibana dashboards · ML anomaly jobs · alerting rules):** AWS **223 · 402 · 118**; GCP **135 · 182 · 62**; Azure **138 · 194 · 66** (**496** dashboards, **778** ML job definitions, **246** rules total; installers dedupe one repeated Azure job id, so a full install creates **777** ML jobs). Rules are defined in `installer/{aws,gcp,azure}-custom-rules/` (including Data & Analytics Pipeline rules plus Security Finding, IAM Privesc, and Data Exfil chains per cloud).
 
 ---
 
@@ -15,7 +15,7 @@ flowchart LR
     end
 
     subgraph Engine["Load Generator Engine"]
-        SEL["Service Selector\n217 AWS services / 14 groups"]
+        SEL["Service Selector\n220 AWS services / 14 groups"]
         MODE["Mode Switch\nLogs · Metrics · Traces"]
         GEN["Generator Functions\nECS-shaped documents"]
         BUF["Batch Buffer\n50–1,000 docs / request"]
@@ -25,7 +25,7 @@ flowchart LR
         PIPE["Ingest Pipelines\nAWS pipeline registry"]
         DS[("Data Streams\nlogs-aws.*\nmetrics-aws.*\ntraces-apm.*")]
         KB["Kibana\n223 custom dashboards"]
-        ML["ML Anomaly Detection\n33 jobs"]
+        ML["ML Anomaly Detection\n402 AWS jobs"]
     end
 
     UI -->|"select services\nset volume + error rate"| SEL
@@ -88,11 +88,11 @@ flowchart TD
 
 ---
 
-## 3 · Service Groups (217 AWS services)
+## 3 · Service Groups (220 AWS services)
 
 ```mermaid
 mindmap
-  root((217 AWS Services))
+  root((220 AWS Services))
     Serverless and Core
       Lambda
       API Gateway
@@ -343,7 +343,7 @@ flowchart TD
     SWITCH -->|"Metrics"| METRICS
     SWITCH -->|"Traces"| TRACES
 
-    subgraph LOGS["Logs — 217 AWS services"]
+    subgraph LOGS["Logs — 220 AWS services"]
         direction TB
         L1["GENERATORS registry\nsrc/aws/generators/*.ts"]
         L2["fn(ts, er) → single ECS doc"]

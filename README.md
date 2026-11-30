@@ -43,7 +43,7 @@ For a manual `docker build`, local dev with the Vite + proxy combo, env vars, an
 
 ## What it installs
 
-Every Elastic asset is bundled **per service** as a **Cloud Loadgen Integration** and tagged with the `cloudloadgen` saved-object tag so you can filter, bulk-edit, or bulk-delete load-generator assets without touching production objects. Each service integration includes an ingest pipeline (TSDS for metrics), data stream templates, a Kibana ES|QL dashboard, ML anomaly jobs, and `.es-query` alerting rules.
+Every Elastic asset is bundled **per service** as a **Cloud Loadgen Integration** and tagged with the `cloudloadgen` saved-object tag so you can filter, bulk-edit, or bulk-delete load-generator assets without touching production objects. Each service integration includes an ingest pipeline (TSDS for metrics), data stream templates, a Kibana ES|QL dashboard, ML anomaly jobs, and Kibana 9.6 Universal Alerting rules.
 
 The wizard opens on the **Start** step, where you pick cloud vendor, deployment type, event type, and Elastic connection details. **Test Connection** also discovers your Kibana spaces, so you can install dashboards, rules, SLOs, workflows, and Agent Builder assets into a non-default space for multitenancy (ingest pipelines and ML jobs stay cluster-global). Subsequent steps install integrations (Setup), pick services, configure advanced data types, tune volume, and ship traffic.
 
@@ -53,29 +53,29 @@ Catalog size today:
 
 | Vendor     | Services | Dashboards | ML jobs | Traces  | Alerting rules |
 | ---------- | -------- | ---------- | ------- | ------- | -------------- |
-| AWS        | 218      | 223        | 401     | 56      | 118            |
-| GCP        | 136      | 135        | 182     | 58      | 62             |
-| Azure      | 133      | 138        | 194     | 52      | 66             |
+| AWS        | 220      | 223        | 402     | 63      | 118            |
+| GCP        | 137      | 135        | 182     | 64      | 62             |
+| Azure      | 134      | 138        | 194     | 57      | 66             |
 | Supporting | 11       | —          | —       | —       | —              |
-| **Total**  | **495**  | **496**    | **777** | **166** | **246**        |
+| **Total**  | **502**  | **496**    | **778** | **184** | **246**        |
 
-Counts are taken from the repo: services from `src/data/serviceGroups.ts` (and the GCP / Azure / Supporting equivalents), dashboards from `installer/*-custom-dashboards/*-dashboard.json`, ML jobs from `installer/*-custom-ml-jobs/jobs/*.json`, rules from `installer/*-custom-rules/*.json`.
+Counts are taken from the repo: services from `src/data/serviceGroups.ts` (and the GCP / Azure / Supporting equivalents), dashboards from `installer/*-custom-dashboards/*-dashboard.json`, ML jobs from objects in `installer/*-custom-ml-jobs/jobs/*.json`, rules from `installer/*-custom-rules/*.json`, traces from each cloud's trace service list. Azure lists `azure-openai-failure-spike` in two job files, so a full install dedupes to **777** ML jobs.
 
 Trace generators produce APM transactions and spans for the Elastic **Service Map**; the remaining services emit logs and metrics only — matching real-world instrumentation patterns where not every cloud service is OTel-instrumented.
 
-Behaviour, categories, post-install toggles, Serverless limits, dashboard fallback, and uninstall semantics are all in **[docs/SETUP-WIZARD-AND-UNINSTALL.md](docs/SETUP-WIZARD-AND-UNINSTALL.md)**. CLI equivalents for every Setup action live in **[installer/README.md](installer/README.md)**, and standalone JSON for one-asset-at-a-time deploys is in **[assets/README.md](assets/README.md)**.
+Behaviour, categories, post-install toggles, Serverless limits, dashboard fallback, and uninstall semantics are all in **[docs/SETUP-WIZARD-AND-UNINSTALL.md](docs/SETUP-WIZARD-AND-UNINSTALL.md)**. CLI equivalents for every Setup action live in **[installer/README.md](installer/README.md)**. Standalone JSON with copy-paste `curl` commands is generated into gitignored `assets/` by `npm run assets:export`.
 
 ## Beyond per-service generators
 
-Cloud Loadgen for Elastic also produces multi-service **chained scenarios** with shared correlation IDs and audit attribution, and **CSPM/KSPM findings using 321 real CIS rule UUIDs**. The AWS Data & Analytics Pipeline chain adds **OpenLineage-based run lineage**: the `RunEvent`s Airflow on MWAA and Spark on EMR really emit, delivered over an Elastic Agent HTTP endpoint to `logs-aws.openlineage-default`, correlated to the raw S3 / EMR / Glue / Glue Data Quality (read from a Confluent Kafka topic) / Kafka Connect / Step Functions logs through their native ids, and surfaced in a run-lineage dashboard, per-run alert rules, ML jobs, and the enrichment workflow — see **[docs/chained-events/data-pipeline-lineage.md](docs/chained-events/data-pipeline-lineage.md)**. The **Supporting Services** vendor provides standalone generators for **Microsoft Entra ID**, **Microsoft 365** (unified audit), **Managed Active Directory**, **ServiceNow CMDB**, **O365 metrics** (Teams, Outlook, OneDrive), and **Rubrik** (RSC webhooks, GraphQL-shaped events, CDM syslog) — cross-cloud services that are not specific to any single hyperscaler. A canonical alert-enrichment **Elastic Workflow** ties them together. Detail in **[docs/advanced-data-types.md](docs/advanced-data-types.md)**. Rubrik→Elastic PoC (Custom HTTP Endpoint / ES / file): **[docs/rubrik-poc.md](docs/rubrik-poc.md)** (`npm run rubrik:loadgen`).
+Cloud Loadgen for Elastic also produces multi-service **chained scenarios** with shared correlation IDs and audit attribution, and **CSPM/KSPM findings using 321 real CIS rule UUIDs**. The AWS Data & Analytics Pipeline chain adds **OpenLineage-based run lineage**: the `RunEvent`s Airflow on MWAA and Spark on EMR really emit, delivered over an Elastic Agent HTTP endpoint to `logs-aws.openlineage-default`, correlated to the raw S3 / EMR / Glue / Glue Data Quality (read from a Confluent Kafka topic) / Kafka Connect / Step Functions logs through their native ids, and surfaced in a run-lineage dashboard, per-run alert rules, ML jobs, and the enrichment workflow — see **[docs/chained-events/data-pipeline-lineage.md](docs/chained-events/data-pipeline-lineage.md)**. The **Supporting Services** vendor provides standalone generators for **Microsoft Entra ID**, **Microsoft 365** (unified audit), **Managed Active Directory**, **ServiceNow CMDB**, **O365 metrics** (active users, Teams, Outlook, OneDrive), and **Rubrik** (RSC webhooks, GraphQL-shaped events, CDM syslog) — cross-cloud services that are not specific to any single hyperscaler. A canonical alert-enrichment **Elastic Workflow** ties them together. Detail in **[docs/advanced-data-types.md](docs/advanced-data-types.md)**. Rubrik→Elastic PoC (Custom HTTP Endpoint / ES / file): **[docs/rubrik-poc.md](docs/rubrik-poc.md)** (`npm run rubrik:loadgen`).
 
-The Setup wizard also installs **SLO definitions** (availability and data-pipeline SLIs per cloud) via the Kibana Observability SLO API, and optional **Agent Builder** tool definitions for AI-assisted investigation — including a dedicated **SOC Analyst** agent with 8 security-focused tools for investigating attack chains, querying CMDB context, triaging security alerts, and searching a **364-document knowledge base** of runbooks, investigation guides, and detection rule context. Agent Builder is available in the deployment by default and does not require a separate install toggle.
+The Setup wizard also installs **SLO definitions** (availability and data-pipeline SLIs per cloud) via the Kibana Observability SLO API, and optional **Agent Builder** tool definitions for AI-assisted investigation — including a dedicated **SOC Analyst** agent with 8 security-focused tools for investigating attack chains, querying CMDB context, triaging security alerts, and searching a **402-document knowledge base** of runbooks, investigation guides, and detection rule context. Agent Builder is available in the deployment by default and does not require a separate install toggle.
 
 ## AI SOC demo
 
-Cloud Loadgen ships a complete AI SOC demo scenario built around **IAM privilege escalation**, with **20 Elastic Security detection rules** (6 IAM, 6 finding, 4 exfiltration, 4 DNS) that produce 50+ alerts for **Attack Discovery**, a **security alert enrichment workflow** that adds originating IP and hostname from **ServiceNow CMDB**, an **Agent Builder SOC Analyst** for conversational investigation, and a **364-document knowledge base** (`kb-cloudloadgen-soc`) of investigation runbooks, detection rule guides, and MITRE ATT&CK context that grounds the agent's responses in documented procedures. Full walkthrough in **[docs/SOC-DEMO-SETUP.md](docs/SOC-DEMO-SETUP.md)**.
+Cloud Loadgen ships a complete AI SOC demo scenario built around **IAM privilege escalation**, with **20 Elastic Security detection rules** (6 IAM, 6 finding, 4 exfiltration, 4 DNS) that produce 50+ alerts for **Attack Discovery**, a **security alert enrichment workflow** that adds originating IP and hostname from **ServiceNow CMDB**, an **Agent Builder SOC Analyst** for conversational investigation, and a **402-document knowledge base** (`kb-cloudloadgen-soc`) of investigation runbooks, detection rule guides, and MITRE ATT&CK context that grounds the agent's responses in documented procedures. Full walkthrough in **[docs/SOC-DEMO-SETUP.md](docs/SOC-DEMO-SETUP.md)**.
 
-Alerting rules ship in two tiers. Chained-scenario rules cover the multi-service chains, and per-service domain rules cover compute, database, networking, AI/ML, storage, messaging, DevOps, and security-ops — **246 rules total** across AWS (118), GCP (62), and Azure (66). Each rule's `artifacts.dashboards` field links **the chain overview plus per-service dashboards** that match the rule's primary dataset (Stack 8.19 / 9.1+), and **per-rule investigation guides** in [docs/runbooks/](docs/runbooks/) cover triage, ES|QL queries, containment, and escalation criteria. Both surface from the alert's "Related dashboards" tab and the optional alert-enrichment workflow's email body.
+Alerting rules ship in two tiers. Chained-scenario rules cover the multi-service chains, and per-service domain rules cover compute, database, networking, AI/ML, storage, messaging, DevOps, and security-ops — **246 Kibana 9.6 Universal Alerting rules** across AWS (118), GCP (62), and Azure (66). Chained-scenario rules link the chain overview plus per-service dashboards as dashboard artifacts, and each rule's investigation guide is attached as a runbook. The same guides live in [docs/runbooks/](docs/runbooks/). Notifications go through an action policy that matches the rule's routing tags, not through a rule action.
 
 ## ML training mode
 
@@ -87,7 +87,7 @@ Two least-privilege key definitions live in `[installer/api-keys/](installer/api
 
 ## Sample data
 
-Reference JSON for every registered generator lives under `samples/{aws,gcp,azure,supporting}/{logs,metrics,traces}/`. The directory is gitignored — regenerate locally with `npm run samples` and verify with `npm run samples:verify`.
+Reference JSON for every AWS, GCP, and Azure generator lives under `samples/{aws,gcp,azure}/{logs,metrics,traces}/`. The directory is gitignored — regenerate locally with `npm run samples` and verify with `npm run samples:verify`. Supporting Services generators are not included in that export.
 
 ## Testing
 
@@ -117,7 +117,7 @@ CI runs format, lint, typecheck, test, and build on Node 20.
 | Per-service loadgen integration packs (pipeline + dashboard + ML per service)         | `npm run setup:aws-loadgen-packs` / `setup:gcp-loadgen-packs` / `setup:azure-loadgen-packs`                                                                                                                                            |
 | GCP ingest pipeline reference                                                         | [docs/GCP-INGEST-PIPELINE-REFERENCE.md](docs/GCP-INGEST-PIPELINE-REFERENCE.md)                                                                                                                                                         |
 | Azure ingest pipeline reference                                                       | [docs/AZURE-INGEST-PIPELINE-REFERENCE.md](docs/AZURE-INGEST-PIPELINE-REFERENCE.md)                                                                                                                                                     |
-| Standalone JSON assets with copy-pasteable `curl` commands                            | [assets/README.md](assets/README.md)                                                                                                                                                                                                   |
+| Standalone JSON assets with copy-pasteable `curl` commands                            | `npm run assets:export` (writes gitignored `assets/`)                                                                                                                                                                                  |
 
 Full docs index: **[docs/README.md](docs/README.md)**.
 

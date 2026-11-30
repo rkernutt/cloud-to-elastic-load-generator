@@ -47,7 +47,7 @@ The Setup page groups integrations by **service category**:
 | End User & Media        | WorkSpaces, Connect, Media Services                                            |
 | Advanced Data Types     | Data & Analytics Pipeline, ServiceNow CMDB, CSPM/KSPM, chained event scenarios |
 
-Categories are collapsible, making it easy to navigate large catalogs (**217** AWS services, **136** GCP, **133** Azure, **8** Supporting — see `src/data/serviceGroups.ts` and the matching GCP/Azure/Supporting service group files). Supporting Services (Entra ID, M365, Managed AD, O365 metrics, ServiceNow CMDB) are a standalone fourth vendor on the Start page, separate from the three cloud providers.
+Categories are collapsible, making it easy to navigate large catalogs (**220** AWS services, **137** GCP, **134** Azure, **11** Supporting — see `src/data/serviceGroups.ts` and the matching GCP/Azure/Supporting service group files). Supporting Services (Entra ID, M365, Managed AD, O365 metrics, ServiceNow CMDB, Rubrik) are a standalone fourth vendor on the Start page, separate from the three cloud providers.
 
 ---
 
@@ -118,7 +118,7 @@ Each install run starts by emitting a one-line plan summary so the activity log 
 
 ```
 ── Install run started 05/05/2026, 14:59:14 ──
-Plan: install AWS integration, APM integration, 223 dashboards, 401 ML jobs, 117 alerting rules.
+Plan: install AWS integration, APM integration, 223 dashboards, 402 ML jobs, 118 alerting rules.
 Skipping (toggles off): alert-enrichment Workflow.
 Installing AWS Integration…
 …
@@ -134,7 +134,7 @@ Below the Cloud Loadgen Integrations row, a **Post-install options** panel provi
 
 | Toggle                                  | Default | What it does                                                                                                                             |
 | --------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Enable alerting rules after install** | Off     | After all alerting rules are created, calls `POST /api/alerting/rule/{id}/_enable` on each rule so they begin evaluating immediately     |
+| **Enable alerting rules after install** | Off     | After all alerting rules are created, calls `POST /api/alerting/v2/rules/{id}/_enable` on each rule so they begin evaluating immediately |
 | **Start ML jobs after install**         | Off     | After all ML jobs are created, opens each anomaly detector (`/_open`) and starts its datafeed (`/_start`) so analysis begins immediately |
 
 Both toggles are disabled when Cloud Loadgen Integrations is toggled off. When off (the default), rules are created disabled and ML jobs are created in a closed state — you can enable/start them later from Kibana.
@@ -158,7 +158,7 @@ Behaviour:
 - Reinstall replaces the existing workflow rather than duplicating it.
 - The Uninstall path removes the workflow when this row is enabled.
 
-> **The wizard does not attach the workflow to any alerting rule.** Every Cloud Loadgen alerting rule installs with `"actions": []` and the wizard never modifies rules. After install, attach the workflow per rule under **Stack Management → Rules → \<rule\> → Actions → Workflow**, and review the YAML's notification step (switch to Slack / Teams / PagerDuty / ServiceNow ITSM / Opsgenie / webhook by uncommenting one of the alternative blocks if email isn't right for you). The wizard log surfaces both reminders after a successful install. Full instructions: [workflow-deployment.md → Attaching the workflow to alerting rules](./workflow-deployment.md#attaching-the-workflow-to-alerting-rules).
+> **The wizard does not create an action policy.** Universal Alerting rules do not store notification actions, and the wizard never modifies rules. After install, create an action policy under **Observability → Alerting → Action policies** that matches a routing tag such as `data-pipeline` or `cloudloadgen` and invokes the workflow. Also review the YAML's notification step (switch to Slack / Teams / PagerDuty / ServiceNow ITSM / Opsgenie / webhook by uncommenting one of the alternative blocks if email isn't right for you). The wizard log surfaces both reminders after a successful install. Full instructions: [workflow-deployment.md → Attaching the workflow to alerting rules](./workflow-deployment.md#attaching-the-workflow-to-alerting-rules).
 
 The same logic ships as a headless CLI: `npm run setup:workflow`. And the YAML asset is mirrored to [`assets/workflows/`](../assets/workflows/) for clusters where the Workflows API is unavailable — paste it into Stack Management → Workflows → Create. Full deployment guide and licence requirements: [docs/workflow-deployment.md](./workflow-deployment.md).
 
@@ -261,17 +261,17 @@ Tier 2 (`POST /api/saved_objects/dashboard/{id}`) handles all of these correctly
 
 ## Alerting rules — compatibility
 
-All alerting rules use `consumer: "alerts"` (not `stackAlerts`) to ensure they appear in **Kibana → Stack Management → Rules** and in the **Alerts** section of Observability and Security. Rules use the `.es-query` rule type with the `esQuery` parameter wrapped in a `{"query": ...}` envelope as required by Kibana 9.x.
+The 246 rules in `installer/{aws,gcp,azure}-custom-rules/*.json` (118 AWS, 66 Azure, 62 GCP) are [Kibana 9.6 Universal Alerting](https://www.elastic.co/docs/explore-analyze/alerting/esql/system-overview) rules. Installers create them with `PUT /api/alerting/v2/rules/{id}`. Each rule is `kind: alert`, evaluates an ES|QL query, and is created disabled. They appear under **Observability → Alerting**, which is separate from classic Stack Management rules. Elastic Security detection rules are unchanged and still install through the Detection Engine API.
 
-### Alerts stay active instead of auto-recovering
+Every rule carries the routing tag `cloudloadgen`. An action policy that matches that tag can invoke a workflow for all of these alerts without editing each rule.
 
-All 246 rules in `installer/{aws,gcp,azure}-custom-rules/*.json` (118 AWS, 66 Azure, 62 GCP) set `params.excludeHitsFromPreviousRun: false`.
+### Alerts stay active for the lookback window
 
-Kibana defaults that parameter to `true`, which makes an `.es-query` rule count only documents that are new since the previous execution. A burst of generated data then fires the alert once, and five minutes later the same documents are excluded, the query returns zero hits, and the alert recovers — so alerts disappear from the Alerts table mid-demo. With `false`, each execution evaluates the whole `timeWindowSize` (15m for most rules, 30m for a few), so an alert stays active until the matching data ages out of the window. No rule ships notification actions (`"actions": []`), so this cannot cause notification spam.
+Each rule sets `schedule.lookback` (15m for most rules, 30m for a few) and `recovery.strategy: no_breach`. Every run evaluates the whole lookback, so an alert stays active until the matching documents age out of that window. `no_data.strategy: ignore` keeps a quiet source from closing the alert on its own. Rules ship without a notification action. Attach notifications with an action policy, not by editing the rule.
 
 ### Linked dashboards on alerts
 
-Every chained-scenario rule ships with a `relatedDashboards` field listing the dashboard titles that give that rule's alerts the most useful context. At install time the wizard, `npm run setup:alert-rules`, and the standalone-asset exporter all resolve those titles to the deterministic dashboard saved-object IDs that this project ships and emit them as `artifacts.dashboards: [{ id }]` on the rule body.
+Every chained-scenario rule ships with a `relatedDashboards` field listing the dashboard titles that give that rule's alerts the most useful context. At install time the wizard, `npm run setup:alert-rules`, and the standalone-asset exporter all resolve those titles to the deterministic dashboard saved-object IDs that this project ships and emit them as Universal Alerting artifacts (`type: dashboard`, `data.dashboard_id`). The rule's `investigationGuide` is sent as a `runbook` artifact.
 
 When an alert fires, the **Alert Details** page surfaces a **Related dashboards** tab. Each rule links its **chain overview dashboard first** (so the on-call lands on the chain context immediately) and then **one or more service-specific dashboards** that match the rule's primary dataset — e.g. the AWS S3 mass-access rule links `Data Exfiltration Chain — overview`, `AWS CloudTrail — API Activity`, **and** `Amazon S3 — Access & Errors`. Multi-source correlation rules (the chain "burst" / "full chain" rules) deliberately link only the chain overview — that's where the cross-service panels live.
 
@@ -289,7 +289,7 @@ Notes:
 - **Per-rule overrides are first-class.** Rules in the same JSON file can (and do) link different dashboard sets — see, for example, AWS `cloudloadgen-aws-exfil-s3-mass-access` linking three dashboards while its sibling `cloudloadgen-aws-exfil-full-chain` links only the chain overview. Edit `relatedDashboards: ["<title>", …]` per rule in `installer/<cloud>-custom-rules/<file>.json`.
 - The wizard skips a link when the user untoggled the matching dashboard during install — it never emits a broken reference. So a rule with three linked dashboards may surface anywhere from one to three on a partial install.
 - The CLI installer and the asset exporter always emit the resolved IDs (they don't know the cluster's installed dashboards). Kibana silently shows nothing for unresolved IDs, so this is safe.
-- The feature requires Kibana **8.19 / 9.1 or newer** (when the `artifacts.dashboards` schema landed). Older clusters ignore the field.
+- Dashboard and runbook artifacts require Kibana **9.6 or newer** (Universal Alerting).
 
 ---
 

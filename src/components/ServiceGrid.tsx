@@ -6,8 +6,10 @@ import type { ServiceIconMode } from "../cloud/types";
 import { SimpleBrandIcon } from "./SimpleBrandIcon";
 import { Card, QuickBtn } from "./Card";
 import { serviceIconPublicUrl } from "../utils/serviceIcon";
+import { serviceCardDescription } from "../data/serviceCardDescription";
 
 interface ServiceGridProps {
+  cloudId: string;
   eventType: string;
   selectedServices: string[];
   totalServices: number;
@@ -31,6 +33,7 @@ interface ServiceGridProps {
 }
 
 const ServiceGrid = memo(function ServiceGrid({
+  cloudId,
   eventType,
   selectedServices,
   totalServices,
@@ -336,7 +339,13 @@ const ServiceGrid = memo(function ServiceGrid({
                             marginBottom: 5,
                           }}
                         >
-                          {svc.desc}
+                          {serviceCardDescription(
+                            cloudId,
+                            eventType,
+                            svc.id,
+                            svc.desc,
+                            metricsDisabled
+                          )}
                         </div>
                         {metricsDisabled ? (
                           <div style={{ fontSize: 10, color: K.textMuted, fontWeight: 600 }}>

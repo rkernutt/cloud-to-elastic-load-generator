@@ -1297,6 +1297,7 @@ export function LoadGeneratorApp({
 
         {(activePage === "services" || activePage === "security") && (
           <ServicesPage
+            cloudId={config.id}
             isTracesMode={isTracesMode}
             eventType={eventType}
             selectedServices={selectedServices}

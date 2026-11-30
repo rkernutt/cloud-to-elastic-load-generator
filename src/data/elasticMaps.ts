@@ -537,6 +537,9 @@ const METRICS_SUPPORTED_SERVICE_IDS = new Set([
 
 // Dataset for metrics mode when it differs from logs. Omitted = use ELASTIC_DATASET_MAP.
 const ELASTIC_METRICS_DATASET_MAP = {
+  // Logs use aws.ec2_logs. The managed EC2 metrics integration, its ingest
+  // pipeline, and [Metrics AWS] EC2 Overview all read aws.ec2_metrics.
+  ec2: "aws.ec2_metrics",
   lambda: "aws.lambda",
   apigateway: "aws.apigateway_metrics",
   ecs: "aws.ecs_metrics",

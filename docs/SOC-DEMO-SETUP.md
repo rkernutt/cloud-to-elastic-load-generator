@@ -10,7 +10,7 @@ Run a live Security Operations Centre demo with Attack Discovery, Agent Builder,
 | **Agent Builder**    | A conversational SOC analyst that traces the attack chain, looks up CMDB context, and recommends containment                                      |
 | **Workflow**         | A security alert fires and is automatically enriched with the originating IP address, hostname, CI owner, and open incidents from ServiceNow CMDB |
 | **Detection Rules**  | 20 custom Elastic Security detection rules with MITRE ATT&CK mappings, severity, and risk scores                                                  |
-| **Knowledge Base**   | 364 indexed documents — runbooks, investigation guides, and detection rule context — enabling grounded Agent Builder responses                    |
+| **Knowledge Base**   | 402 indexed documents — runbooks, investigation guides, and detection rule context — enabling grounded Agent Builder responses                    |
 
 ## Prerequisites
 
@@ -92,10 +92,10 @@ This installs 20 detection rules via the Detection Engine API:
 
 **DNS Threat Detection (4 rules)**
 
-- DNS DGA Domain Resolution Detected
-- DNS C2 Beaconing Activity
-- High Volume DNS NXDOMAIN Responses
-- DNS Query to Known Malicious Domain
+- DNS Query to Suspicious Domain
+- DNS Firewall Block Event
+- High NXDOMAIN Rate from Single Host
+- Unusually High Unique Domain Count from Single Host
 
 All rules include MITRE ATT&CK tactic/technique mappings and are tagged `Attack Discovery` so the workflow can count related alerts.
 
@@ -116,16 +116,16 @@ Agent Builder is available in the deployment by default — no separate install 
 
 ### 4. Install the SOC Knowledge Base
 
-The setup wizard indexes 364 knowledge base documents. The knowledge base includes:
+The setup wizard indexes 402 knowledge base documents. The knowledge base includes:
 
-| Category              | Documents | Content                                                                    |
-| --------------------- | --------- | -------------------------------------------------------------------------- |
-| Detection rule guides | 259       | Investigation guides embedded in all AWS/GCP/Azure alerting rules          |
-| Runbooks              | 40        | Detailed triage, ES\|QL queries, containment, and escalation procedures    |
-| Chain references      | 40        | Correlation IDs, service relationships, and failure modes for chain events |
-| Workflow guides       | 12        | Alert enrichment workflow configuration and customization                  |
-| SOC guides            | 7         | Demo setup, architecture, and operational procedures                       |
-| Reference docs        | 6         | Advanced data types, CSPM/KSPM, CMDB architecture                          |
+| Category              | Documents | Content                                                                                               |
+| --------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| Detection rule guides | 266       | Investigation guides embedded in all AWS/GCP/Azure alerting rules and the 20 Security detection rules |
+| Runbooks              | 48        | Detailed triage, ES\|QL queries, containment, and escalation procedures                               |
+| Chain references      | 61        | Correlation IDs, service relationships, and failure modes for chain events                            |
+| Workflow guides       | 14        | Alert enrichment workflow configuration and customization                                             |
+| SOC guides            | 7         | Demo setup, architecture, and operational procedures                                                  |
+| Reference docs        | 6         | Advanced data types, CSPM/KSPM, CMDB architecture                                                     |
 
 The index (`kb-cloudloadgen-soc`) uses `semantic_text` when ELSER is available, falling back to standard BM25 text search otherwise.
 

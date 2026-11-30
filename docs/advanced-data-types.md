@@ -28,7 +28,7 @@ flowchart LR
 | **Data Exfiltration**         | `data-exfil-chain` dashboard, **4** rules, ML jobs (storage and network evidence with MB-scale volumes)                                                                                                                                                                                                                                  | [chained-events/data-exfiltration-chain.md](./chained-events/data-exfiltration-chain.md)                                                                                                                         |
 | **DNS C2 Chain**              | **4** detection rules, DNS alert enrichment workflow, Attack Discovery correlation (DGA → C2 resolution → beaconing → DNS Firewall block)                                                                                                                                                                                                | [chained-events/dns-c2-chain.md](./chained-events/dns-c2-chain.md)                                                                                                                                               |
 
-Installing **all** chained-scenario rule files for one cloud gives you the full set of chain rules — **20** on AWS (8 + 4 + 4 + 4), **17** on GCP and Azure (5 + 4 + 4 + 4). Beyond these, **per-service domain rules** cover compute, database, networking, AI/ML, storage, messaging, DevOps, and security-ops — **245 rules total** across all clouds (AWS 117, GCP 62, Azure 66). Use `npm run setup:alert-rules` (cross-cloud) or the web-UI Setup step.
+Installing **all** chained-scenario rule files for one cloud gives you the full set of chain rules — **21** on AWS (9 + 4 + 4 + 4), **17** on GCP and Azure (5 + 4 + 4 + 4). Beyond these, **per-service domain rules** cover compute, database, networking, AI/ML, storage, messaging, DevOps, and security-ops — **246 rules total** across all clouds (AWS 118, GCP 62, Azure 66). Use `npm run setup:alert-rules` (cross-cloud) or the web-UI Setup step.
 
 Each rule ships with **per-rule context** wired in two ways:
 
@@ -127,18 +127,18 @@ Cloud Loadgen also ships **Elastic Security detection rules** (`installer/securi
 
 ### SOC knowledge base
 
-A **364-document knowledge base** is indexed into `kb-cloudloadgen-soc` when Agent Builder is installed via the setup wizard (or standalone via `npm run setup:knowledge-base`). The index contains chunked runbooks (40 docs), chain references (40 docs), 259 detection rule investigation guides, workflow guides (12 docs), SOC procedures (7 docs), and architecture references (6 docs). The Agent Builder SOC Analyst uses an `index_search` tool to query this index, grounding its investigation advice in documented procedures rather than generating generic responses. The index supports `semantic_text` (ELSER/vector search) when available, falling back to BM25 keyword search.
+A **402-document knowledge base** is indexed into `kb-cloudloadgen-soc` when Agent Builder is installed via the setup wizard (or standalone via `npm run setup:knowledge-base`). The index contains chunked runbooks (48 docs), chain references (61 docs), 266 detection rule investigation guides, workflow guides (14 docs), SOC procedures (7 docs), and architecture references (6 docs). The Agent Builder SOC Analyst uses an `index_search` tool to query this index, grounding its investigation advice in documented procedures rather than generating generic responses. The index supports `semantic_text` (ELSER/vector search) when available, falling back to BM25 keyword search.
 
-> **The workflow installs disconnected.** None of the Cloud Loadgen
-> alerting rules attach the workflow as an action — every rule ships with
-> `"actions": []` and the installers (wizard / CLI / paste) never modify
-> rules. Two manual steps make it useful:
+> **The workflow installs disconnected.** Universal Alerting rules do not
+> store notification actions, and the installers (wizard / CLI / paste)
+> never create an action policy. Two manual steps make it useful:
 >
 > 1. Review the notification step — switch from email to Slack / Teams /
 >    PagerDuty / ServiceNow ITSM / Opsgenie / webhook by uncommenting one
 >    of the alternative blocks in the YAML if email isn't right for you.
-> 2. Attach the workflow per rule under **Stack Management → Rules →
->    \<rule\> → Actions → Workflow**.
+> 2. Create an action policy under **Observability → Alerting → Action
+>    policies** that matches a routing tag such as `data-pipeline` and
+>    invokes this workflow.
 >
 > Full step-by-step instructions: [workflow-deployment.md → Attaching the workflow to alerting rules](./workflow-deployment.md#attaching-the-workflow-to-alerting-rules).
 
@@ -157,6 +157,6 @@ On Stack 9.4+ the workflow can also use the new first-class `cases.createCase` s
 - [SOC-DEMO-SETUP.md](./SOC-DEMO-SETUP.md) — full AI SOC demo walkthrough: Attack Discovery, Agent Builder, security workflow, detection rules.
 - [workflow-deployment.md](./workflow-deployment.md) — install, configure, and troubleshoot the alert-enrichment workflows per deployment type.
 - [chained-events/](./chained-events/) — per-scenario timing, field-level correlation, and failure-mode docs.
-- [runbooks/](./runbooks/) — per-rule investigation guides for the 51 chained-scenario alerts.
+- [runbooks/](./runbooks/) — per-rule investigation guides for the 55 chained-scenario alerts.
 - [SETUP-WIZARD-AND-UNINSTALL.md](./SETUP-WIZARD-AND-UNINSTALL.md) — installing the assets, the Serverless use-case selector, and the per-rule linked-dashboard mapping.
 - [ml-training-mode.md](./ml-training-mode.md) — train ML jobs against the chained-event detectors.

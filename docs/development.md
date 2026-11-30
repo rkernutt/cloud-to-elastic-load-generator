@@ -75,7 +75,7 @@ Verify that files on disk match every registered generator:
 npm run samples:verify
 ```
 
-Sample layout: **`samples/aws/{logs,metrics,traces}`**, **`samples/gcp/...`**, **`samples/azure/...`**, **`samples/supporting/...`**.
+Sample layout: **`samples/aws/{logs,metrics,traces}`**, **`samples/gcp/...`**, **`samples/azure/...`**. Supporting Services generators are not part of `npm run samples`.
 
 Similarly, `assets/` (standalone asset JSONs) and `installer/aws-custom-dashboards/ndjson/` are gitignored. Regenerate with `npm run assets:export` and `npm run generate:aws-dashboards:ndjson` respectively.
 
@@ -210,7 +210,7 @@ Generators must produce documents that are indistinguishable from real cloud tel
 | `src/helpers/identity.ts`        | Shared user identity pool and audit trail event builders                                                                  |
 | `src/hooks/useMLTrainingLoop.ts` | React hook for automated ML reset → baseline → wait → inject → stabilise workflow                                         |
 | `src/pages/`                     | React page components (Landing, Connection, Services, Setup, Ship)                                                        |
-| `installer/`                     | CLI installers and asset JSON (496 dashboards, 777 ML jobs, 246 rules, pipelines)                                         |
+| `installer/`                     | CLI installers and asset JSON (496 dashboards, 778 ML job definitions / 777 unique ids, 246 rules, pipelines)             |
 | `workflows/`                     | Elastic Workflow YAML definitions (alert enrichment automation)                                                           |
 
 ## Documentation index

@@ -8,8 +8,7 @@ Standalone Node.js scripts to configure Elastic before (or instead of) shipping 
 
 ```mermaid
 flowchart TD
-    Start{What do you want?} -->|Everything for one or<br/>more AWS services| Pack[npm run setup:aws-loadgen-packs<br/><i>pipeline + dashboard + ML + rules</i>]
-    Start -->|Everything for GCP/Azure| UI[Use the Web UI Setup step<br/>or install assets individually below]
+    Start{What do you want?} -->|Everything for one or<br/>more services| Pack[npm run setup:aws-loadgen-packs<br/>setup:gcp-loadgen-packs<br/>setup:azure-loadgen-packs]
     Start -->|Just the official Fleet<br/>integration package| Fleet[setup:aws-integration<br/>setup:gcp-integration<br/>setup:azure-integration]
     Start -->|Custom pipelines| Pipes[setup:&#123;aws,gcp,azure&#125;-pipelines]
     Start -->|Custom dashboards| Dash[setup:&#123;aws,gcp,azure&#125;-dashboards]
@@ -30,11 +29,11 @@ The **recommended** approach is to install assets **per service** as **Cloud Loa
 - **Data stream templates** — `logs-*` and `metrics-*` data views
 - **Kibana dashboard** — ES|QL Lens panels tailored to the service
 - **ML anomaly detection jobs** — detect error spikes, latency anomalies, rare activity
-- **Alerting rules** — Elasticsearch query-based rules for critical patterns
+- **Alerting rules** — Kibana 9.6 Universal Alerting rules for critical patterns
 
 All assets are tagged **`cloudloadgen`** — filter in Kibana **Saved Objects → Tags → cloudloadgen** to view, bulk-edit, or bulk-delete load-generator assets without affecting production objects. ML jobs and pipelines include `cloudloadgen` in their metadata for the same easy filtering.
 
-**Catalog size (AWS + GCP + Azure + Supporting):** **496** dashboards, **62** ML anomaly jobs, **31** alerting rules (per-cloud breakdown in the [project README](../README.md)).
+**Catalog size (AWS + GCP + Azure):** **496** dashboards, **778** ML job definitions (**777** unique ids), **246** alerting rules (per-cloud breakdown in the [project README](../README.md)).
 
 ### Web UI Setup step
 
@@ -42,14 +41,15 @@ The **Setup** wizard in the web UI installs/uninstalls the same Cloud Loadgen In
 
 ### CLI per-service bundles
 
-**AWS only** — the CLI exposes a single per-service bundle command:
+The CLI exposes one per-service bundle command per cloud:
 
 ```bash
-# AWS — install pipeline + dashboard + ML jobs + rules per service
 npm run setup:aws-loadgen-packs
+npm run setup:gcp-loadgen-packs
+npm run setup:azure-loadgen-packs
 ```
 
-There are **no** `setup:gcp-loadgen-packs` or `setup:azure-loadgen-packs` scripts. For **GCP** and **Azure**, use the **individual asset installers** below (integration, pipelines, dashboards, ML jobs, and alerting rules) or the web UI **Setup** step, which installs the same Cloud Loadgen Integrations for every cloud.
+Each command installs that cloud's pipeline, dashboard, ML jobs, and alerting rules per service. The web UI **Setup** step installs the same Cloud Loadgen Integrations.
 
 **What happens:**
 
@@ -166,7 +166,7 @@ ML anomaly detection jobs that detect real operational and security anomalies. J
 
 ### Chained scenario assets (dashboards, rules, ML jobs)
 
-Beyond per-service bundles, the repo ships chained-scenario assets for **Data & Analytics Pipeline** (`data-pipeline-dashboard.json` / `gcp-data-pipeline-dashboard.json` / `azure-data-pipeline-dashboard.json`) and for **Security Finding**, **IAM Privilege Escalation**, and **Data Exfiltration** (`security-finding-chain`, `iam-privesc-chain`, and `data-exfil-chain` name prefixes; GCP and Azure use `gcp-` / `azure-` prefixes). There are **three security-chain dashboards per cloud** (**nine** such dashboards across AWS, GCP, and Azure), each with matching **Elasticsearch-query alert rule** and **ML job** JSON. Rule bundles live in `installer/{aws,gcp,azure}-custom-rules/` (`data-pipeline-rules.json` plus the three chain files, and domain-specific files for per-service rules); installing **all** rule files for a cloud installs **13** rules (AWS), **9** (GCP), or **9** (Azure) — **31 total**. ML definitions include `data-pipeline-jobs` plus the three chain job files per cloud under `installer/{aws,gcp,azure}-custom-ml-jobs/jobs/`. Install with the same `setup:*-dashboards`, `setup:*-ml-jobs`, and `npm run setup:alert-rules` commands as other custom assets.
+Beyond per-service bundles, the repo ships chained-scenario assets for **Data & Analytics Pipeline** (`data-pipeline-dashboard.json` / `gcp-data-pipeline-dashboard.json` / `azure-data-pipeline-dashboard.json`) and for **Security Finding**, **IAM Privilege Escalation**, and **Data Exfiltration** (`security-finding-chain`, `iam-privesc-chain`, and `data-exfil-chain` name prefixes; GCP and Azure use `gcp-` / `azure-` prefixes). There are **three security-chain dashboards per cloud** (**nine** such dashboards across AWS, GCP, and Azure), each with a matching **Universal Alerting rule** file and **ML job** JSON. Rule bundles live in `installer/{aws,gcp,azure}-custom-rules/` (`data-pipeline-rules.json` plus the three chain files, and domain-specific files for per-service rules). Those files hold **118** rules on AWS (13 files), **62** on GCP (9 files), and **66** on Azure (9 files) — **246** total, of which **55** are chained-scenario rules (21 AWS, 17 GCP, 17 Azure) and **191** are per-service domain rules. ML definitions include `data-pipeline-jobs` plus the three chain job files per cloud under `installer/{aws,gcp,azure}-custom-ml-jobs/jobs/`. Install with the same `setup:*-dashboards`, `setup:*-ml-jobs`, and `npm run setup:alert-rules` commands as other custom assets.
 
 Each chained-scenario rule also ships with `artifacts.dashboards` linking the **chain overview plus one or more per-service dashboards** that match the rule's primary dataset — see [../docs/SETUP-WIZARD-AND-UNINSTALL.md → Linked dashboards on alerts](../docs/SETUP-WIZARD-AND-UNINSTALL.md#linked-dashboards-on-alerts) for the per-rule mapping (multi-source correlation rules link the chain overview only). The wizard skips a link when the user untoggled the matching dashboard during install, so partial-install runs never produce broken references.
 
@@ -176,13 +176,13 @@ Investigation guides for every chained-scenario alert (triage steps, ES|QL queri
 
 ## Why both approaches exist
 
-|                        | Per-service bundles (`setup:aws-loadgen-packs`) | Individual installers (`setup:*-pipelines`, etc.) |
-| ---------------------- | ----------------------------------------------- | ------------------------------------------------- |
-| **Scope**              | Pipeline + dashboard + ML + rules per service   | One asset type across all services                |
-| **Best for**           | Setting up specific services you plan to use    | Installing all dashboards or all ML jobs at once  |
-| **Tagged**             | Everything tagged `cloudloadgen`                | Dashboards tagged; ML in metadata                 |
-| **Re-runnable**        | Yes — skips existing                            | Yes — skips existing                              |
-| **Credentials needed** | Elasticsearch + Kibana                          | Depends on asset type                             |
+|                        | Per-service bundles (`setup:{aws,gcp,azure}-loadgen-packs`) | Individual installers (`setup:*-pipelines`, etc.) |
+| ---------------------- | ----------------------------------------------------------- | ------------------------------------------------- |
+| **Scope**              | Pipeline + dashboard + ML + rules per service               | One asset type across all services                |
+| **Best for**           | Setting up specific services you plan to use                | Installing all dashboards or all ML jobs at once  |
+| **Tagged**             | Everything tagged `cloudloadgen`                            | Dashboards tagged; ML in metadata                 |
+| **Re-runnable**        | Yes — skips existing                                        | Yes — skips existing                              |
+| **Credentials needed** | Elasticsearch + Kibana                                      | Depends on asset type                             |
 
 Running **Installer 1** (official Fleet package) plus **per-service bundles** gives you full coverage: official templates + custom load-generator assets.
 
@@ -256,6 +256,8 @@ Any `*-dashboard.json` file placed in the appropriate `installer/{cloud}-custom-
 | Command                                  | Path                                   |
 | ---------------------------------------- | -------------------------------------- |
 | `npm run setup:aws-loadgen-packs`        | `installer/aws-loadgen-packs/`         |
+| `npm run setup:gcp-loadgen-packs`        | `installer/gcp-loadgen-packs/`         |
+| `npm run setup:azure-loadgen-packs`      | `installer/azure-loadgen-packs/`       |
 | `npm run setup:alert-rules`              | `installer/alert-rules-installer/`     |
 | `npm run setup:security-detection-rules` | `installer/security-detection-rules/`  |
 | `npm run setup:knowledge-base`           | `installer/knowledge-base/`            |
