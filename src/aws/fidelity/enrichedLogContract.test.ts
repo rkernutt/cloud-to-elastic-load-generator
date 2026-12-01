@@ -36,6 +36,9 @@ describe("AWS log native / integration contract (generator + enrich)", () => {
   });
 
   const CROSS_CLOUD_IDS = new Set(["servicenow_cmdb", "cspm", "kspm"]);
+  // The SageMaker integration is its own Fleet package. Its ingest pipeline
+  // keys off event.module aws_sagemaker, not the shared aws module.
+  const PACKAGE_MODULE: Record<string, string> = { sagemaker: "aws_sagemaker" };
 
   it("after CloudWatch enrichment: cloud.provider, aws.cloudwatch, data_stream, event.module", () => {
     for (const [id, gen] of Object.entries(GENERATORS)) {
@@ -52,7 +55,7 @@ describe("AWS log native / integration contract (generator + enrich)", () => {
         expect(typeof out.aws?.cloudwatch?.log_stream === "string", id).toBe(true);
         expect(out.data_stream?.type, id).toBe("logs");
         expect(typeof out.data_stream?.dataset === "string", id).toBe(true);
-        expect(out.event?.module, id).toBe("aws");
+        expect(out.event?.module, id).toBe(PACKAGE_MODULE[id] ?? "aws");
         expect(typeof out.event?.dataset === "string", id).toBe(true);
       }
     }

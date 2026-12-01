@@ -388,9 +388,6 @@ const METRICS_SUPPORTED_SERVICE_IDS = new Set([
   "sqs",
   "eventbridge",
   "amazonmq",
-  // Lineage (OpenLineage RunEvents via HTTP endpoint) — bespoke dataset, never remapped to a generic stream
-  "openlineage",
-  "aws.openlineage",
   // Security
   "waf",
   "wafv2",
