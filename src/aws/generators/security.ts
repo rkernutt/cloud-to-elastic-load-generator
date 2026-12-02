@@ -44,6 +44,14 @@ import {
   randTargetHost,
 } from "../../helpers/identity.js";
 
+/** aws.guardduty.severity is an object in the AWS integration mapping: numeric code + band label. */
+function guardDutySeverity(code: number): { code: number; value: string } {
+  return {
+    code,
+    value: code >= 9 ? "Critical" : code >= 7 ? "High" : code >= 4 ? "Medium" : "Low",
+  };
+}
+
 function generateGuardDutyLog(ts: string, er: number): EcsDocument {
   const region = rand(REGIONS);
   const acct = randAccount();
@@ -341,7 +349,7 @@ function generateGuardDutyLog(ts: string, er: number): EcsDocument {
           additionalInfo: {},
           ...(evidence ? { evidence } : {}),
         },
-        severity: sev,
+        severity: guardDutySeverity(sev),
         title,
         description,
         createdAt: ts,
@@ -2361,14 +2369,12 @@ function generateCloudTrailLog(ts: string, er: number): EcsDocument {
         event_type: eventType,
         request_id: requestId,
         recipient_account_id: acct.id,
-        request_parameters: { text: JSON.stringify(requestParametersObj) },
+        request_parameters: JSON.stringify(requestParametersObj),
         flattened: {
           request_parameters: requestParametersObj,
           ...(responseElementsObj ? { response_elements: responseElementsObj } : {}),
         },
-        ...(responseElementsObj
-          ? { response_elements: { text: JSON.stringify(responseElementsObj) } }
-          : {}),
+        ...(responseElementsObj ? { response_elements: JSON.stringify(responseElementsObj) } : {}),
         ...(resources ? { resources } : {}),
         ...(isErr
           ? {
@@ -2524,7 +2530,7 @@ function generateSecurityFindingChain(ts: string, _er: number): EcsDocument[] {
   const hostName = randTargetHost();
 
   const severity = rand(["HIGH", "HIGH", "CRITICAL", "MEDIUM"]);
-  const sevCode = severity === "CRITICAL" ? 8.0 : severity === "HIGH" ? 7.0 : 4.0;
+  const sevCode = severity === "CRITICAL" ? 9.0 : severity === "HIGH" ? 7.0 : 4.0;
   const findingType = rand([
     "UnauthorizedAccess:EC2/MaliciousIPCaller",
     "Recon:EC2/PortProbeUnprotectedPort",
@@ -2636,7 +2642,7 @@ function generateSecurityFindingChain(ts: string, _er: number): EcsDocument[] {
         description: gdDescription,
         createdAt: gdTs,
         updatedAt: gdTs,
-        severity: sevCode,
+        severity: guardDutySeverity(sevCode),
         confidence: Number(randFloat(70, 99)),
         resource: gdResource,
         service: {

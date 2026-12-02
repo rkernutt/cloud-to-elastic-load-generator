@@ -47,7 +47,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.guardduty* | WHERE event.kind == \"alert\" AND aws.guardduty.severity IN (\"High\", \"Critical\") | STATS `High/Critical` = COUNT()"
+            "query": "FROM logs-aws.guardduty* | WHERE event.kind == \"alert\" AND aws.guardduty.severity.value IN (\"High\", \"Critical\") | STATS `High/Critical` = COUNT()"
           },
           "metrics": [
             {
@@ -133,7 +133,7 @@
           "type": "donut",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.guardduty* | WHERE event.kind == \"alert\" AND aws.guardduty.severity IS NOT NULL | STATS c = COUNT() BY sev = aws.guardduty.severity"
+            "query": "FROM logs-aws.guardduty* | WHERE event.kind == \"alert\" AND aws.guardduty.severity.value IS NOT NULL | STATS c = COUNT() BY sev = aws.guardduty.severity.value"
           },
           "metrics": [
             {
@@ -261,7 +261,7 @@
           "type": "datatable",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.guardduty* | WHERE event.kind == \"alert\" | STATS cnt = COUNT() BY ft = aws.guardduty.type, sev = aws.guardduty.severity, fid = aws.guardduty.id | SORT cnt DESC | LIMIT 25"
+            "query": "FROM logs-aws.guardduty* | WHERE event.kind == \"alert\" | STATS cnt = COUNT() BY ft = aws.guardduty.type, sev = aws.guardduty.severity.value, fid = aws.guardduty.id | SORT cnt DESC | LIMIT 25"
           },
           "metrics": [
             {

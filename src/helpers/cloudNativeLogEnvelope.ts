@@ -148,10 +148,8 @@ export function attachAzureResourceLogEnvelope(
     `/subscriptions/${subscriptionId}/resourcegroups/${rg}/providers/${provider}/${
       doc.azure?.virtual_machines?.vm_name ?? serviceId
     }`;
-  doc.operationName = doc.operationName ?? {
-    localizedValue: doc.event?.action ?? "Write",
-    value: `${serviceId}/action`,
-  };
+  doc.operationName =
+    doc.operationName ?? `${provider}/${serviceId}/${doc.event?.action ?? "write"}`;
   if (doc.properties == null && doc.azure != null) {
     doc.properties = { ...doc.azure };
   }

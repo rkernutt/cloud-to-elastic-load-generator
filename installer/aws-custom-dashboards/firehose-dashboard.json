@@ -20,7 +20,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-awsfirehose* | STATS Events = COUNT()"
+            "query": "FROM logs-aws.firehose* | STATS Events = COUNT()"
           },
           "metrics": [
             {
@@ -47,7 +47,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-awsfirehose* | STATS Failures = SUM(CASE(`event.outcome` == \"failure\", 1, 0))"
+            "query": "FROM logs-aws.firehose* | STATS Failures = SUM(CASE(`event.outcome` == \"failure\", 1, 0))"
           },
           "metrics": [
             {
@@ -128,7 +128,7 @@
           "type": "donut",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-awsfirehose* | STATS count = COUNT() BY outcome = `event.outcome` | SORT count DESC"
+            "query": "FROM logs-aws.firehose* | STATS count = COUNT() BY outcome = `event.outcome` | SORT count DESC"
           },
           "metrics": [
             {
@@ -175,7 +175,7 @@
               "type": "bar_horizontal",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-awsfirehose* | STATS count = COUNT() BY dim = `aws.firehose.operation` | SORT count DESC | LIMIT 10"
+                "query": "FROM logs-aws.firehose* | STATS count = COUNT() BY dim = `aws.firehose.operation` | SORT count DESC | LIMIT 10"
               },
               "x": {
                 "operation": "value",
@@ -223,7 +223,7 @@
               "type": "line",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-awsfirehose* | STATS count = COUNT() BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
+                "query": "FROM logs-aws.firehose* | STATS count = COUNT() BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
               },
               "x": {
                 "operation": "value",
@@ -319,7 +319,7 @@
               "type": "bar_horizontal",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-awsfirehose* | STATS count = COUNT() BY region = cloud.region | SORT count DESC | LIMIT 10"
+                "query": "FROM logs-aws.firehose* | STATS count = COUNT() BY region = cloud.region | SORT count DESC | LIMIT 10"
               },
               "x": {
                 "operation": "value",
@@ -367,7 +367,7 @@
               "type": "bar_horizontal",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-awsfirehose* | STATS count = COUNT() BY res = `aws.firehose.transformation.lambda_arn` | SORT count DESC | LIMIT 10"
+                "query": "FROM logs-aws.firehose* | STATS count = COUNT() BY res = `aws.firehose.transformation.lambda_arn` | SORT count DESC | LIMIT 10"
               },
               "x": {
                 "operation": "value",
@@ -400,7 +400,7 @@
           "type": "donut",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-awsfirehose* | STATS count = COUNT() BY lvl = log.level | SORT count DESC"
+            "query": "FROM logs-aws.firehose* | STATS count = COUNT() BY lvl = log.level | SORT count DESC"
           },
           "metrics": [
             {
@@ -432,7 +432,7 @@
           "type": "datatable",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-awsfirehose* | KEEP `@timestamp`, `aws.firehose.operation`, `aws.firehose.transformation.lambda_arn`, `log.level`, `event.outcome`, message | SORT `@timestamp` DESC | LIMIT 100"
+            "query": "FROM logs-aws.firehose* | KEEP `@timestamp`, `aws.firehose.operation`, `aws.firehose.transformation.lambda_arn`, `log.level`, `event.outcome`, message | SORT `@timestamp` DESC | LIMIT 100"
           },
           "metrics": [
             {

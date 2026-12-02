@@ -110,8 +110,10 @@ interface DatasetSpec {
 interface PartitionAttrs {
   type: "metric" | "donut" | "pie";
   dataset: DatasetSpec;
-  metrics: MetricSpec[];
+  metrics?: MetricSpec[];
   group_by?: GroupBySpec[];
+  /** Dashboards-API shape: one layer naming its metric and group columns as plain strings. */
+  layers?: Array<{ primaryGroups?: string[]; metrics?: string[] }>;
 }
 
 /** Parse `FROM logs-foo.bar*` → stable data view id + title (same as Kibana ES|QL text-based panels). */
@@ -138,7 +140,12 @@ function adHocEsqlDataView(indexId: string, indexTitle: string) {
 }
 
 async function buildPartitionLens(attrs: PartitionAttrs, panelTitle: string) {
-  const { dataset, metrics, group_by = [] } = attrs;
+  const { dataset } = attrs;
+  const layer0 = attrs.layers?.[0];
+  const metrics: MetricSpec[] =
+    attrs.metrics ?? (layer0?.metrics ?? []).map((column) => ({ column }) as MetricSpec);
+  const group_by: GroupBySpec[] =
+    attrs.group_by ?? (layer0?.primaryGroups ?? []).map((column) => ({ column }));
   const layerId = await seededUUID(`layer:${panelTitle}:${dataset.query}`);
 
   const { indexId, indexTitle } = await esqlIndexFromQuery(dataset.query);
@@ -229,13 +236,34 @@ interface XYLayerSpec {
   breakdown?: { column: string };
 }
 
+/** Lens-style layer: shares the panel-level dataset and names columns via accessors. */
+interface XYAccessorLayerSpec {
+  seriesType: string;
+  xAccessor: string;
+  yAccessor: string;
+  splitAccessor?: string;
+  label?: string;
+}
+
 interface XYAttrs {
   type: "xy";
-  layers: XYLayerSpec[];
+  dataset?: DatasetSpec;
+  layers: Array<XYLayerSpec | XYAccessorLayerSpec>;
+}
+
+function normalizeXYLayer(layer: XYLayerSpec | XYAccessorLayerSpec, panelDataset?: DatasetSpec) {
+  if (!("seriesType" in layer)) return layer;
+  return {
+    type: layer.seriesType,
+    dataset: panelDataset as DatasetSpec,
+    x: { column: layer.xAccessor },
+    y: [{ column: layer.yAccessor, label: layer.label }],
+    breakdown: layer.splitAccessor ? { column: layer.splitAccessor } : undefined,
+  } satisfies XYLayerSpec;
 }
 
 async function buildXYLens(attrs: XYAttrs, panelTitle: string) {
-  const { layers } = attrs;
+  const layers = attrs.layers.map((l) => normalizeXYLayer(l, attrs.dataset));
   const dsLayers: Record<string, unknown> = {};
   const vizLayers: unknown[] = [];
   const adHocDataViews: Record<string, ReturnType<typeof adHocEsqlDataView>> = {};
@@ -357,11 +385,23 @@ async function buildMetricLens(attrs: MetricLensAttrs, panelTitle: string) {
 interface DatatableAttrs {
   type: "datatable";
   dataset: DatasetSpec;
-  metrics: Array<{ column: string }>;
+  /** Optional: when omitted, columns come from the query's trailing KEEP clause. */
+  metrics?: Array<{ column: string }>;
+}
+
+function keepColumns(query: string): Array<{ column: string }> {
+  const m = [...query.matchAll(/\bKEEP\s+([^|]+)/gi)].pop();
+  if (!m) return [];
+  return m[1]!
+    .split(",")
+    .map((c) => c.trim().replace(/`/g, ""))
+    .filter(Boolean)
+    .map((column) => ({ column }));
 }
 
 async function buildDatatableLens(attrs: DatatableAttrs, panelTitle: string) {
-  const { dataset, metrics } = attrs;
+  const { dataset } = attrs;
+  const metrics = attrs.metrics ?? keepColumns(dataset.query);
   const layerId = await seededUUID(`layer:${panelTitle}:${dataset.query}`);
   const { indexId, indexTitle } = await esqlIndexFromQuery(dataset.query);
 

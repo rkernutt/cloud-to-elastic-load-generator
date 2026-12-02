@@ -240,7 +240,7 @@ export function generateCloudProfilerLog(ts: string, er: number): EcsDocument {
     log: { level: severity.toLowerCase() },
     labels: {
       "resource.type": "cloudprofiler.googleapis.com/Project",
-      service: serviceName,
+      service: { name: serviceName },
       api_method: apiMethod,
       profiler_scenario: scenario,
       ...rpcLabel,

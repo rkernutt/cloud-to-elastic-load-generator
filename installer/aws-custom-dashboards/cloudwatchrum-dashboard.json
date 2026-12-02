@@ -74,7 +74,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.cloudwatch_logs*, logs-aws_logs.generic*, logs-awsfirehose* | WHERE cloud.service.name == \"cloudwatch-rum\" | STATS `Unique App Monitors` = COUNT_DISTINCT(`aws.cloudwatch_rum.app_monitor_name`)"
+            "query": "FROM logs-aws.cloudwatch_rum* | STATS `Unique App Monitors` = COUNT_DISTINCT(`aws.cloudwatch_rum.app_monitor_name`)"
           },
           "metrics": [
             {
@@ -101,7 +101,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.cloudwatch_logs*, logs-aws_logs.generic*, logs-awsfirehose* | WHERE cloud.service.name == \"cloudwatch-rum\" | STATS `Avg LCP (ms)` = AVG(`aws.cloudwatch_rum.web_vitals.lcp_ms`)"
+            "query": "FROM logs-aws.cloudwatch_rum* | STATS `Avg LCP (ms)` = AVG(`aws.cloudwatch_rum.web_vitals.lcp_ms`)"
           },
           "metrics": [
             {

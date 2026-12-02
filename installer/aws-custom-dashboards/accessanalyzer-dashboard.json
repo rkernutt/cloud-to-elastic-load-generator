@@ -20,7 +20,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.access_analyzer* | STATS Events = COUNT()"
+            "query": "FROM logs-aws.accessanalyzer* | STATS Events = COUNT()"
           },
           "metrics": [
             {
@@ -47,7 +47,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.access_analyzer* | STATS Failures = SUM(CASE(`event.outcome` == \"failure\", 1, 0))"
+            "query": "FROM logs-aws.accessanalyzer* | STATS Failures = SUM(CASE(`event.outcome` == \"failure\", 1, 0))"
           },
           "metrics": [
             {
@@ -74,7 +74,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.access_analyzer* | STATS `Distinct regions` = COUNT_DISTINCT(cloud.region)"
+            "query": "FROM logs-aws.accessanalyzer* | STATS `Distinct regions` = COUNT_DISTINCT(cloud.region)"
           },
           "metrics": [
             {
@@ -101,7 +101,7 @@
           "type": "metric",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.access_analyzer* | STATS Resources = COUNT_DISTINCT(`aws.access_analyzer.finding_id`)"
+            "query": "FROM logs-aws.accessanalyzer* | STATS Resources = COUNT_DISTINCT(`aws.access_analyzer.finding_id`)"
           },
           "metrics": [
             {
@@ -128,7 +128,7 @@
           "type": "donut",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.access_analyzer* | STATS count = COUNT() BY outcome = `event.outcome` | SORT count DESC"
+            "query": "FROM logs-aws.accessanalyzer* | STATS count = COUNT() BY outcome = `event.outcome` | SORT count DESC"
           },
           "metrics": [
             {
@@ -175,7 +175,7 @@
               "type": "bar_horizontal",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-aws.access_analyzer* | STATS count = COUNT() BY dim = `aws.access_analyzer.status` | SORT count DESC | LIMIT 10"
+                "query": "FROM logs-aws.accessanalyzer* | STATS count = COUNT() BY dim = `aws.access_analyzer.status` | SORT count DESC | LIMIT 10"
               },
               "x": {
                 "operation": "value",
@@ -223,7 +223,7 @@
               "type": "line",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-aws.access_analyzer* | STATS count = COUNT() BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
+                "query": "FROM logs-aws.accessanalyzer* | STATS count = COUNT() BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
               },
               "x": {
                 "operation": "value",
@@ -271,7 +271,7 @@
               "type": "line",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-aws.access_analyzer* | STATS failures = SUM(CASE(`event.outcome` == \"failure\", 1, 0)) BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
+                "query": "FROM logs-aws.accessanalyzer* | STATS failures = SUM(CASE(`event.outcome` == \"failure\", 1, 0)) BY bucket = BUCKET(`@timestamp`, 75, ?_tstart, ?_tend) | SORT bucket"
               },
               "x": {
                 "operation": "value",
@@ -319,7 +319,7 @@
               "type": "bar_horizontal",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-aws.access_analyzer* | STATS count = COUNT() BY region = cloud.region | SORT count DESC | LIMIT 10"
+                "query": "FROM logs-aws.accessanalyzer* | STATS count = COUNT() BY region = cloud.region | SORT count DESC | LIMIT 10"
               },
               "x": {
                 "operation": "value",
@@ -367,7 +367,7 @@
               "type": "bar_horizontal",
               "dataset": {
                 "type": "esql",
-                "query": "FROM logs-aws.access_analyzer* | STATS count = COUNT() BY res = `aws.access_analyzer.finding_id` | SORT count DESC | LIMIT 10"
+                "query": "FROM logs-aws.accessanalyzer* | STATS count = COUNT() BY res = `aws.access_analyzer.finding_id` | SORT count DESC | LIMIT 10"
               },
               "x": {
                 "operation": "value",
@@ -400,7 +400,7 @@
           "type": "donut",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.access_analyzer* | STATS count = COUNT() BY lvl = log.level | SORT count DESC"
+            "query": "FROM logs-aws.accessanalyzer* | STATS count = COUNT() BY lvl = log.level | SORT count DESC"
           },
           "metrics": [
             {
@@ -432,7 +432,7 @@
           "type": "datatable",
           "dataset": {
             "type": "esql",
-            "query": "FROM logs-aws.access_analyzer* | KEEP `@timestamp`, `aws.access_analyzer.status`, `aws.access_analyzer.finding_id`, `log.level`, `event.outcome`, message | SORT `@timestamp` DESC | LIMIT 100"
+            "query": "FROM logs-aws.accessanalyzer* | KEEP `@timestamp`, `aws.access_analyzer.status`, `aws.access_analyzer.finding_id`, `log.level`, `event.outcome`, message | SORT `@timestamp` DESC | LIMIT 100"
           },
           "metrics": [
             {
