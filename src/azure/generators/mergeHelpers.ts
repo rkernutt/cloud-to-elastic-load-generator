@@ -11,6 +11,19 @@ export function mergeAzureLogVariants(
   return (ts: string, er: number) => rand(variants)(ts, er);
 }
 
-export function mergeAzureMetricVariants(variants: MetricGenerator[]): MetricGenerator {
-  return (ts: string, er: number) => rand(variants)(ts, er);
+/** Variant docs are shipped to the parent's data stream, so they must carry the parent's dataset. */
+export function mergeAzureMetricVariants(
+  variants: MetricGenerator[],
+  parentDataset?: string
+): MetricGenerator {
+  return (ts: string, er: number) => {
+    const out = rand(variants)(ts, er);
+    if (!parentDataset) return out;
+    for (const doc of Array.isArray(out) ? out : [out]) {
+      const d = doc as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (d.data_stream) d.data_stream.dataset = parentDataset;
+      if (d.event) d.event.dataset = parentDataset;
+    }
+    return out;
+  };
 }

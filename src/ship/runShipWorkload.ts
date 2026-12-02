@@ -1,5 +1,5 @@
 import { randTs, stripNulls } from "../helpers";
-import { dryRunResponse, errMsg, fetchWithRetry } from "./bulk";
+import { alignDatasetToIndex, dryRunResponse, errMsg, fetchWithRetry, routeDocIndex } from "./bulk";
 import { apmDocsToOtlp } from "./otlpTraces";
 import type { LooseDoc, RunShipWorkloadDeps, ShipProgressPhase } from "./types";
 
@@ -228,10 +228,11 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
           if (abortRef.current) return;
           const parts: string[] = [];
           for (const d of sub) {
+            const scenarioIdx = routeDocIndex(d, scenarioIndexFor(d));
             parts.push(
-              JSON.stringify({ create: { _index: scenarioIndexFor(d) } }),
+              JSON.stringify({ create: { _index: scenarioIdx } }),
               "\n",
-              JSON.stringify(d),
+              JSON.stringify(alignDatasetToIndex(d, scenarioIdx)),
               "\n"
             );
           }
@@ -381,7 +382,16 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
             : { errors: 0 };
         }
         const ndjsonParts: string[] = [];
-        for (const doc of batch) ndjsonParts.push(metaLine, "\n", JSON.stringify(doc), "\n");
+        const baseIndex = (JSON.parse(metaLine) as { create: { _index: string } }).create._index;
+        for (const doc of batch) {
+          const idx = routeDocIndex(doc, baseIndex);
+          ndjsonParts.push(
+            JSON.stringify({ create: { _index: idx } }),
+            "\n",
+            JSON.stringify(alignDatasetToIndex(doc, idx)),
+            "\n"
+          );
+        }
         const res = dryRun
           ? dryRunResponse()
           : await fetchWithRetry(`/proxy/_bulk`, {
@@ -673,11 +683,14 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
         const ndjsonParts: string[] = [];
         for (const doc of batch) {
           const { __dataset, ...cleanDoc } = doc as LooseDoc;
-          const idx = __dataset ? config.formatDocDatasetIndex(indexPrefix, __dataset) : indexName;
+          const idx = routeDocIndex(
+            cleanDoc,
+            __dataset ? config.formatDocDatasetIndex(indexPrefix, __dataset) : indexName
+          );
           ndjsonParts.push(
             JSON.stringify({ create: { _index: idx } }),
             "\n",
-            JSON.stringify(cleanDoc),
+            JSON.stringify(alignDatasetToIndex(cleanDoc, idx)),
             "\n"
           );
         }
@@ -840,7 +853,13 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
           if (abortRef.current) break;
           const ndjsonParts: string[] = [];
           for (const doc of batch) {
-            ndjsonParts.push(apmMeta, "\n", JSON.stringify(doc), "\n");
+            const idx = routeDocIndex(doc, APM_INDEX);
+            ndjsonParts.push(
+              JSON.stringify({ create: { _index: idx } }),
+              "\n",
+              JSON.stringify(alignDatasetToIndex(doc, idx)),
+              "\n"
+            );
           }
           const ndjson = ndjsonParts.join("");
           try {
@@ -958,13 +977,14 @@ export async function runShipWorkload(deps: RunShipWorkloadDeps): Promise<void> 
             const ndjsonPartsInj: string[] = [];
             for (const doc of batch) {
               const { __dataset, ...cleanDoc } = doc;
-              const idx = __dataset
-                ? config.formatDocDatasetIndex(indexPrefix, __dataset)
-                : indexName;
+              const idx = routeDocIndex(
+                cleanDoc,
+                __dataset ? config.formatDocDatasetIndex(indexPrefix, __dataset) : indexName
+              );
               ndjsonPartsInj.push(
                 JSON.stringify({ create: { _index: idx } }),
                 "\n",
-                JSON.stringify(cleanDoc),
+                JSON.stringify(alignDatasetToIndex(cleanDoc, idx)),
                 "\n"
               );
             }

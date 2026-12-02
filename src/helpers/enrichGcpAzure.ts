@@ -199,7 +199,14 @@ export function enrichGcpAzureDocument(
   /** Logs/traces may vary by inferred flavor; metrics must match the ship target index (constant_keyword). */
   const flavorDataset = resolveDataset(ctx, flavorId, eventType, metricsKind);
   const indexDataset = resolveDataset(ctx, serviceId, eventType, metricsKind);
-  const dataset = eventType === "metrics" ? indexDataset : flavorDataset;
+  /** A doc that names its own `<cloud>.*` `__dataset` is routed there, so its body must agree (constant_keyword). */
+  const routedDataset = typeof ds === "string" && ds.startsWith(`${ctx.cloudModule}.`) ? ds : null;
+  const dataset =
+    eventType === "metrics"
+      ? indexDataset
+      : routedDataset && !doc.data_stream
+        ? routedDataset
+        : flavorDataset;
 
   const ecs = doc.ecs ?? { version: ECS_VERSION };
   const dsType = eventType === "metrics" ? "metrics" : eventType === "traces" ? "traces" : "logs";
@@ -242,7 +249,8 @@ export function enrichGcpAzureDocument(
   const event: LooseDoc = {
     ...doc.event,
     module: eventModule,
-    dataset: eventType === "metrics" ? indexDataset : doc.event?.dataset || dataset,
+    dataset:
+      eventType === "metrics" ? indexDataset : (routedDataset ?? doc.event?.dataset) || dataset,
   };
 
   const baseline: LooseDoc = {

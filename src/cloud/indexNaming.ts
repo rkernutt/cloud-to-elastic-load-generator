@@ -12,6 +12,10 @@ function isCrossCloudDataset(dataset: string): boolean {
 
 export function awsBulkIndexName(indexPrefix: string, dataset: string): string {
   if (dataset === "aws.xray") return `traces-aws.xray-default`;
+  // Own Fleet package. The `aws.` prefix check does not match `aws_sagemaker`,
+  // and the cross-cloud branch would otherwise force metrics into a logs index.
+  if (dataset === "aws_sagemaker.logs") return "logs-aws_sagemaker.logs-default";
+  if (dataset === "aws_sagemaker.metrics") return "metrics-aws_sagemaker.metrics-default";
   if (isVendorDataset(dataset, "aws")) {
     return `${indexPrefix}.${dataset.slice("aws.".length)}-default`;
   }

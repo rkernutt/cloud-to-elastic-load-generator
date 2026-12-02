@@ -1,4 +1,7 @@
-import { AZURE_METRICS_SUPPORTED_SERVICE_IDS } from "../../data/elasticMaps.js";
+import {
+  AZURE_METRICS_DATASET_MAP,
+  AZURE_METRICS_SUPPORTED_SERVICE_IDS,
+} from "../../data/elasticMaps.js";
 import type { MetricGenerator } from "../../../aws/generators/types.js";
 import {
   generateIotHubMetrics,
@@ -308,7 +311,10 @@ export const AZURE_METRICS_GENERATORS: Record<string, MetricGenerator> = { ...BA
 for (const [parent, variantIds] of Object.entries(METRIC_MERGE_VARIANTS)) {
   if (!AZURE_METRICS_GENERATORS[parent]) continue;
   const gens = variantIds.map((vid) => metricGenForId(vid));
-  AZURE_METRICS_GENERATORS[parent] = mergeAzureMetricVariants(gens);
+  AZURE_METRICS_GENERATORS[parent] = mergeAzureMetricVariants(
+    gens,
+    AZURE_METRICS_DATASET_MAP[parent]
+  );
   for (const vid of variantIds) {
     if (vid !== parent) delete AZURE_METRICS_GENERATORS[vid];
   }

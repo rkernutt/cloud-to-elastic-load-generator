@@ -10,6 +10,45 @@ export function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/**
+ * Data-stream templates pin `data_stream.dataset` / `event.dataset` as constant_keyword, so a doc
+ * whose body names a different dataset than the index it is routed to is rejected (and, on 9.x,
+ * silently diverted to the failure store while the bulk item still reports 201). Make the body
+ * agree with the routing target.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- ECS docs are dynamic per service
+export function alignDatasetToIndex<T extends Record<string, any>>(doc: T, index: string): T {
+  const m = /^(logs|metrics|traces)-(.+)-[^-]+$/.exec(index);
+  const ds = doc.data_stream;
+  if (!m || !ds || typeof ds !== "object") return doc;
+  const type = m[1]!;
+  const dataset = m[2]!;
+  const ev = doc.event;
+  const evMismatch =
+    ev && typeof ev === "object" && ev.dataset !== undefined && ev.dataset !== dataset;
+  if (ds.dataset === dataset && ds.type === type && !evMismatch) return doc;
+  const out: Record<string, unknown> = doc;
+  out.data_stream = { ...ds, type, dataset };
+  if (evMismatch) out.event = { ...ev, dataset };
+  return doc;
+}
+
+/**
+ * APM docs share one generator output but live in different data streams: error and metric
+ * events are `logs-apm.error-*` / `metrics-apm.*`, not `traces-apm-*`. Route by the doc's own
+ * data_stream when it names a non-trace `apm.*` dataset.
+ */
+export function routeDocIndex(
+  doc: { data_stream?: { type?: string; dataset?: string; namespace?: string } },
+  index: string
+): string {
+  const ds = doc.data_stream;
+  if (ds?.type && ds.type !== "traces" && ds.dataset?.startsWith("apm.")) {
+    return `${ds.type}-${ds.dataset}-${ds.namespace || "default"}`;
+  }
+  return index;
+}
+
 /** Simulated response for dry-run mode. */
 export function dryRunResponse(): Response {
   return new Response(JSON.stringify({ took: 0, errors: false, items: [] }), {

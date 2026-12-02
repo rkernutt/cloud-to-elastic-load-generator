@@ -401,6 +401,7 @@ function sagemakerMetricDoc(
       account: { id: account.id, name: account.name },
       service: { name: "sagemaker" },
     },
+    __dataset: "metrics-aws_sagemaker.metrics",
     data_stream: { type: "metrics", dataset: "aws_sagemaker.metrics", namespace: "default" },
     event: {
       kind: "metric",

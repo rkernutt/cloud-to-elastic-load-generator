@@ -68,14 +68,15 @@ export const SUPPORTING_CONFIG: CloudAppConfig = {
     categoryFiles: {},
     iconBaseUrl: SUPPORTING_ICON_BASE,
   },
-  formatBulkIndexName: (_prefix, dataset) => {
+  formatBulkIndexName: (prefix, dataset) => {
     if (dataset.startsWith("o365_metrics.")) return o365MetricsBulkIndex(dataset);
+    const signal = prefix.startsWith("metrics") ? "metrics" : "logs";
     if (dataset.startsWith("azure.") || dataset.startsWith("gcp.")) {
       const vendor = dataset.startsWith("azure.") ? "azure" : "gcp";
       const suffix = dataset.replace(new RegExp(`^${vendor}\\.`), "");
-      return `logs-${vendor}.${suffix}-default`;
+      return `${signal}-${vendor}.${suffix}-default`;
     }
-    return `logs-${dataset}-default`;
+    return `${signal}-${dataset}-default`;
   },
   formatDocDatasetIndex: (_prefix, ds) => {
     if (ds === "apm") return "traces-apm-default";
