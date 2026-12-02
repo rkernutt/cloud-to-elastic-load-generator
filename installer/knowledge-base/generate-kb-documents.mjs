@@ -130,13 +130,15 @@ function extractRuleGuides(rulesDir, category, cloudTags) {
       const guide = rule.note || rule.investigationGuide || rule.investigation_guide;
       if (!guide || guide.length < 30) continue;
 
+      const ruleName = rule.metadata?.name || rule.name;
+      const ruleTags = rule.metadata?.tags || rule.tags;
       const tags = [...cloudTags];
-      if (rule.tags) tags.push(...rule.tags);
-      if (rule.name) {
-        if (rule.name.match(/IAM|PrivEsc/i)) tags.push("iam");
-        if (rule.name.match(/GuardDuty/i)) tags.push("guardduty");
-        if (rule.name.match(/Exfil/i)) tags.push("exfiltration");
-        if (rule.name.match(/Pipeline/i)) tags.push("data-pipeline");
+      if (ruleTags) tags.push(...ruleTags);
+      if (ruleName) {
+        if (ruleName.match(/IAM|PrivEsc/i)) tags.push("iam");
+        if (ruleName.match(/GuardDuty/i)) tags.push("guardduty");
+        if (ruleName.match(/Exfil/i)) tags.push("exfiltration");
+        if (ruleName.match(/Pipeline/i)) tags.push("data-pipeline");
       }
 
       const threat = rule.threat?.[0];
@@ -144,7 +146,7 @@ function extractRuleGuides(rulesDir, category, cloudTags) {
       const mitreTechnique = threat?.technique?.[0]?.id ? [threat.technique[0].id] : undefined;
 
       docs.push({
-        title: rule.name || rule.id || "Unknown rule",
+        title: ruleName || rule.id || "Unknown rule",
         parent_title: `${category} detection rules`,
         content: guide,
         source: `${rulesDir.replace(ROOT + "/", "")}/${f}`,
@@ -154,7 +156,7 @@ function extractRuleGuides(rulesDir, category, cloudTags) {
         ...(rule.risk_score && { risk_score: rule.risk_score }),
         ...(mitreTactic && { mitre_tactic: mitreTactic }),
         ...(mitreTechnique && { mitre_technique: mitreTechnique }),
-        rule_name: rule.name,
+        rule_name: ruleName,
         rule_id: rule.rule_id || rule.id,
       });
     }

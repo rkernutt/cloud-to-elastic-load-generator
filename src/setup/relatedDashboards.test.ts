@@ -52,16 +52,18 @@ describe("relatedDashboards id resolution", () => {
     expect(buildArtifactsFromRelatedDashboards([""])).toBeNull();
   });
 
-  it("buildArtifactsFromRelatedDashboards returns the Kibana artifacts shape", () => {
+  it("buildArtifactsFromRelatedDashboards returns Universal Alerting dashboard artifacts", () => {
     const out = buildArtifactsFromRelatedDashboards(["Data & Analytics Pipeline — overview"]);
-    expect(out).toEqual({
-      dashboards: [
-        {
-          id: expect.stringMatching(
+    expect(out).toEqual([
+      {
+        id: "dashboard-1",
+        type: "dashboard",
+        data: {
+          dashboard_id: expect.stringMatching(
             /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
           ),
         },
-      ],
-    });
+      },
+    ]);
   });
 });

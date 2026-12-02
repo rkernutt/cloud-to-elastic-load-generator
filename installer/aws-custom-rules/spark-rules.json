@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-spark-executor-oom",
-      "name": "[CloudLoadGen] Spark — Executor Out of Memory",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"term\":{\"log.level\":\"ERROR\"}},{\"term\":{\"spark.component_short\":\"Executor\"}},{\"match_phrase\":{\"message\":\"OutOfMemoryError\"}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — Executor Out of Memory",
+        "description": "A Spark executor threw `java.lang.OutOfMemoryError`. The container will be killed by YARN shortly.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND log.level == \"ERROR\" AND spark.component_short == \"Executor\" AND message LIKE \"*OutOfMemoryError*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Amazon EMR — Spark Driver & Executor Logs",
         "Amazon EMR — Clusters & Job Performance"
@@ -35,29 +40,34 @@
     },
     {
       "id": "cloudloadgen-spark-executor-lost",
-      "name": "[CloudLoadGen] Spark — Executor Lost (Heartbeat Timeout)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [2],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"exists\":{\"field\":\"spark.executor.loss_reason\"}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — Executor Lost (Heartbeat Timeout)",
+        "description": "Multiple executors lost contact with the driver. This causes task re-computation and can cascade into job failure.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.executor.loss_reason IS NOT NULL | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 2"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Amazon EMR — Spark Driver & Executor Logs",
         "Amazon EMR — Clusters & Job Performance"
@@ -66,29 +76,34 @@
     },
     {
       "id": "cloudloadgen-spark-stage-failure",
-      "name": "[CloudLoadGen] Spark — Stage Failure (Job Aborted)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"term\":{\"spark.component_short\":\"DAGScheduler\"}},{\"term\":{\"log.level\":\"ERROR\"}},{\"match_phrase\":{\"message\":\"Job aborted due to stage failure\"}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — Stage Failure (Job Aborted)",
+        "description": "The DAGScheduler aborted a job because a stage failed too many times. This is typically the final failure after multiple task retries.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.component_short == \"DAGScheduler\" AND log.level == \"ERROR\" AND message LIKE \"*Job aborted due to stage failure*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Amazon EMR — Spark Driver & Executor Logs",
         "Amazon EMR — Clusters & Job Performance"
@@ -97,85 +112,100 @@
     },
     {
       "id": "cloudloadgen-spark-shuffle-fetch-failure",
-      "name": "[CloudLoadGen] Spark — Shuffle Fetch Failures",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [3],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"exists\":{\"field\":\"spark.shuffle.id\"}},{\"match_phrase\":{\"message\":\"FetchFailed\"}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — Shuffle Fetch Failures",
+        "description": "Executors are failing to fetch shuffle blocks from other executors. This causes task retries and can lead to stage/job failure.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.shuffle.id IS NOT NULL AND message LIKE \"*FetchFailed*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 3"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["Amazon EMR — Spark Driver & Executor Logs"],
       "investigationGuide": "# Shuffle Fetch Failures\n\nExecutors are failing to fetch shuffle blocks from other executors. This causes task retries and can lead to stage/job failure.\n\n## Triage\n1. Check shuffle volume: `FROM logs-aws.emr_logs* | WHERE spark.shuffle.write_bytes IS NOT NULL | STATS total_write = SUM(spark.shuffle.write_bytes), total_read = SUM(spark.shuffle.read_bytes)`\n2. Check if failures are from specific executors: `FROM logs-aws.emr_logs* | WHERE message LIKE \"*FetchFailed*\" | KEEP @timestamp, spark.task.executor_id, message | SORT @timestamp DESC | LIMIT 20`\n3. Look for executor losses around the same time\n\n## Resolution\n- Increase `spark.shuffle.io.maxRetries` and `spark.shuffle.io.retryWait`\n- If disk-bound: increase `spark.local.dir` to use multiple disks\n- If network-bound: check for network saturation between nodes\n- Reduce shuffle by repartitioning: `spark.sql.shuffle.partitions`\n- Enable external shuffle service: `spark.shuffle.service.enabled=true`"
     },
     {
       "id": "cloudloadgen-spark-high-gc-pressure",
-      "name": "[CloudLoadGen] Spark — High GC Pressure",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"range\":{\"spark.gc.time_ms\":{\"gte\":30000}}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — High GC Pressure",
+        "description": "Spark executors are spending over 30 seconds in garbage collection. This is an early warning before OOM failures.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.gc.time_ms >= 30000 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["Amazon EMR — Spark Driver & Executor Logs"],
       "investigationGuide": "# High GC Pressure\n\nSpark executors are spending over 30 seconds in garbage collection. This is an early warning before OOM failures.\n\n## Triage\n1. Check GC trends: `FROM logs-aws.emr_logs* | WHERE spark.gc.major_time_ms IS NOT NULL | STATS avg_gc = AVG(spark.gc.major_time_ms), max_gc = MAX(spark.gc.major_time_ms) BY ts = BUCKET(@timestamp, 50, ?_tstart, ?_tend)`\n2. Check memory usage on the Spark dashboard\n3. Look for which application is causing pressure: `FROM logs-aws.emr_logs* | WHERE spark.gc.major_time_ms > 20000 | STATS count = COUNT() BY spark.app.name | SORT count DESC`\n\n## Resolution\n- Increase `spark.executor.memory` (heap) and `spark.executor.memoryOverhead` (off-heap)\n- Switch to G1GC: `-XX:+UseG1GC` in `spark.executor.extraJavaOptions`\n- Reduce in-memory caching: `.unpersist()` DataFrames when no longer needed\n- Check for broadcast joins on large tables — disable with `spark.sql.autoBroadcastJoinThreshold=-1`"
     },
     {
       "id": "cloudloadgen-spark-s3-access-denied",
-      "name": "[CloudLoadGen] Spark — S3 Access Denied",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"term\":{\"spark.component_short\":\"S3AFileSystem\"}},{\"term\":{\"log.level\":\"ERROR\"}},{\"match_phrase\":{\"message\":\"Access Denied\"}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — S3 Access Denied",
+        "description": "Spark cannot read or write S3 data due to permissions. The job will fail if the data is required.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.component_short == \"S3AFileSystem\" AND log.level == \"ERROR\" AND message LIKE \"*Access Denied*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Amazon EMR — Spark Driver & Executor Logs",
         "AWS S3 — Operations & Access Logs"
@@ -184,57 +214,67 @@
     },
     {
       "id": "cloudloadgen-spark-slow-stages",
-      "name": "[CloudLoadGen] Spark — Abnormally Slow Stages",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "10m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"exists\":{\"field\":\"spark.stage.duration_s\"}},{\"range\":{\"spark.stage.duration_s\":{\"gte\":300}}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — Abnormally Slow Stages",
+        "description": "A Spark stage took over 5 minutes to complete. This often indicates data skew, insufficient parallelism, or resource contention.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "10m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.stage.duration_s IS NOT NULL AND spark.stage.duration_s >= 300 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["Amazon EMR — Spark Driver & Executor Logs"],
       "investigationGuide": "# Abnormally Slow Stages\n\nA Spark stage took over 5 minutes to complete. This often indicates data skew, insufficient parallelism, or resource contention.\n\n## Triage\n1. Find which stages are slow: `FROM logs-aws.emr_logs* | WHERE spark.stage.duration_ms > 300000 | KEEP @timestamp, spark.stage.id, spark.stage.name, spark.stage.duration_ms | SORT spark.stage.duration_ms DESC | LIMIT 10`\n2. Check task duration spread — a few long tasks indicate skew: `FROM logs-aws.emr_logs* | WHERE spark.task.duration_ms IS NOT NULL | STATS p50 = PERCENTILE(spark.task.duration_ms, 50), p99 = PERCENTILE(spark.task.duration_ms, 99)`\n3. If p99 >> p50, you have data skew\n\n## Resolution\n- Enable AQE: `spark.sql.adaptive.enabled=true` and `spark.sql.adaptive.skewJoin.enabled=true`\n- Repartition skewed data: `.repartition(col(\"skewed_key\"))`\n- Add salt keys for skewed joins\n- Increase `spark.sql.shuffle.partitions` if stages have too few tasks"
     },
     {
       "id": "cloudloadgen-spark-yarn-container-killed",
-      "name": "[CloudLoadGen] Spark — YARN Container Killed",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [2],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"bool\":{\"should\":[{\"match_phrase\":{\"message\":\"Exit status: 137\"}},{\"match_phrase\":{\"message\":\"Container killed on request\"}},{\"match_phrase\":{\"message\":\"Container from a bad node\"}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — YARN Container Killed",
+        "description": "YARN is killing Spark executor containers. Exit code 137 means the container was OOM-killed by the OS; exit 143 means graceful termination.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND (message LIKE \"*Exit status: 137*\" OR message LIKE \"*Container killed on request*\" OR message LIKE \"*Container from a bad node*\") | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 2"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Amazon EMR — Spark Driver & Executor Logs",
         "Amazon EMR — Clusters & Job Performance"
@@ -243,29 +283,34 @@
     },
     {
       "id": "cloudloadgen-spark-application-failure",
-      "name": "[CloudLoadGen] Spark — Application Failed",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"term\":{\"spark.event_type\":\"SparkListenerApplicationEnd\"}},{\"bool\":{\"should\":[{\"match_phrase\":{\"message\":\"JobFailed\"}},{\"match_phrase\":{\"message\":\"FAILED\"}},{\"term\":{\"log.level\":\"ERROR\"}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — Application Failed",
+        "description": "A Spark application ended with a failure status. This is the top-level failure event.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.event_type == \"SparkListenerApplicationEnd\" AND (message LIKE \"*JobFailed*\" OR message LIKE \"*FAILED*\" OR log.level == \"ERROR\") | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Amazon EMR — Spark Driver & Executor Logs",
         "Amazon EMR — Clusters & Job Performance"
@@ -274,29 +319,34 @@
     },
     {
       "id": "cloudloadgen-spark-s3-slow-operations",
-      "name": "[CloudLoadGen] Spark — S3 Slow Operations",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "10m"
-      },
-      "tags": ["cloudloadgen", "emr", "analytics"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [5],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"term\":{\"spark.component_short\":\"S3AFileSystem\"}},{\"term\":{\"log.level\":\"WARN\"}},{\"match_phrase\":{\"message\":\"slow operation\"}}]}}}",
-        "index": ["logs-aws.emr_logs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Spark — S3 Slow Operations",
+        "description": "The S3A filesystem client is logging slow operations. This can cause stages to take much longer than expected.",
+        "tags": ["cloudloadgen", "emr", "analytics"],
+        "routing_tags": ["cloudloadgen", "emr", "analytics"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "10m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr_logs* | WHERE event.dataset == \"aws.emr_logs\" AND spark.component_short == \"S3AFileSystem\" AND log.level == \"WARN\" AND message LIKE \"*slow operation*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 5"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Amazon EMR — Spark Driver & Executor Logs",
         "AWS S3 — Operations & Access Logs"

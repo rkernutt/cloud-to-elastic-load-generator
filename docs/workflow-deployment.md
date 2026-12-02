@@ -22,9 +22,9 @@ All lineage steps are `on-failure: continue`, so a missing index or an empty run
 This page documents how to install and run it on each Elastic deployment type.
 
 > **Important — the workflow installs DISABLED and is not attached to any alerting rule.**
-> Every Cloud Loadgen alerting rule ships with `"actions": []`, and none of
-> the install paths (wizard, CLI, manual paste) modify rules or flip the
-> workflow's `Enabled` flag in any way. After install you still need to:
+> Universal Alerting rules do not store notification actions, and none of
+> the install paths (wizard, CLI, manual paste) create an action policy or flip the
+> workflow's `Enabled` flag. After install you still need to:
 >
 > 1. **Review the notification step** — the default `notify_email` step
 >    targets the deployment's preconfigured SMTP connector. To use Slack,
@@ -32,10 +32,11 @@ This page documents how to install and run it on each Elastic deployment type.
 >    comment out `notify_email` and uncomment one of the alternative blocks
 >    further down in the YAML. Each requires a Kibana connector you've
 >    already configured under **Stack Management → Connectors**.
-> 2. **Wire the workflow to your alerting rules**, one rule at a time:
->    open **Stack Management → Rules → \<rule\> → Actions → Add action →
->    Workflow**, pick this workflow, and tune the run condition / throttle
->    as desired.
+> 2. **Wire the workflow with an action policy.** Universal Alerting
+>    rules do not store notification actions. Open **Observability →
+>    Alerting → Action policies**, create a policy whose matcher includes
+>    a routing tag such as `data-pipeline` (or `cloudloadgen` for every
+>    loadgen rule), and choose this workflow.
 > 3. **Enable the workflow** in **Stack Management → Workflows** — flip
 >    the **Enabled** toggle on. Until enabled, the workflow won't run even
 >    when an attached rule fires.
@@ -237,41 +238,22 @@ These are optional ergonomic improvements you can adopt once the cluster is on 9
 
 ## Attaching the workflow to alerting rules
 
-Installing the workflow only registers the YAML — it does not modify any rules. Every Cloud Loadgen alerting rule ships with `"actions": []`, and the `setup:alert-rules` installer (and the wizard's "Cloud Loadgen Integrations" row) preserve that. To make the workflow actually fire when a rule alerts:
+Installing the workflow only registers the YAML. Universal Alerting rules do not store notification actions, and the installers never create an action policy. Notifications are a separate object: an action policy matches alerts by routing tag and invokes the workflow.
 
-1. Open **Stack Management → Rules**, click the rule you want to enrich (e.g. `[CloudLoadGen] Pipeline Failure`).
-2. Switch to the **Actions** tab → **Add action** → choose **Workflow** as the connector type.
-3. Pick **Data Pipeline Alert — CMDB Enrichment & Notification** from the workflow list.
-4. (Optional) Set a run condition / throttle so the workflow only fires for the alert states / cardinality you care about.
-5. Save the rule. From this point on, every alert from that rule will invoke the workflow.
+Each Cloud Loadgen rule copies its tags into `metadata.routing_tags`. Every rule includes `cloudloadgen`. Pipeline rules also include `data-pipeline`, Lambda rules include `lambda`, and so on.
 
-Repeat for every rule you want enriched. We deliberately ship the rules disconnected so:
+1. Open **Observability → Alerting → Action policies** and create a policy.
+2. Set the matcher to the routing tag for the rules that should notify. Use `data-pipeline` for the enrichment workflow, or `cloudloadgen` to cover every loadgen rule.
+3. Choose **Data Pipeline Alert — CMDB Enrichment & Notification** as the workflow the policy invokes.
+4. Save the policy. Alerts from rules that carry that routing tag invoke the workflow.
 
-- Notifications can never fan out to a misconfigured channel from a fresh install.
-- You can attach the workflow to a subset of rules (e.g. only the production-critical ones).
-- Different teams can own the workflow vs the rules without one writing over the other.
-
-If you'd rather attach via API:
-
-```bash
-curl -sS -X PUT "$KIBANA_URL/api/alerting/rule/<rule-id>" \
-  -H "Authorization: ApiKey $API_KEY" \
-  -H "kbn-xsrf: true" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "actions": [{
-      "id": "workflow:<workflow-id>",
-      "group": "default",
-      "params": {}
-    }]
-  }'
-```
+We ship the rules without a policy so a fresh install cannot send notifications, and so you can point one workflow at a subset of rules by tag. Edit `metadata.routing_tags` in `installer/<cloud>-custom-rules/*.json` before install when you want a narrower tag.
 
 Look up the workflow ID returned by the installer (`✓ Workflow created (id=…)` in the wizard log) or by `GET /api/workflows` and filtering for `name == "Data Pipeline Alert — CMDB Enrichment & Notification"` (the listing endpoint returns `{ results, total, page, size }`).
 
 ## Triggering the workflow
 
-The workflow's trigger is `type: alert`, which means it fires whenever a Kibana **alerting rule** is configured to send its alert payload to this workflow. The Cloud Loadgen alerting rules ship with `"actions": []` and are **not** pre-wired — you must attach the workflow yourself per the [Attaching the workflow to alerting rules](#attaching-the-workflow-to-alerting-rules) section above. Install order doesn't matter (workflow first or rules first), but the wiring step is always required.
+The workflow's trigger is `type: alert`. Universal Alerting invokes it from an action policy, not from a rule action. The Cloud Loadgen rules are **not** pre-wired — create the policy described in [Attaching the workflow to alerting rules](#attaching-the-workflow-to-alerting-rules). Install order doesn't matter (workflow first or rules first), but the policy is always required.
 
 You can also test the workflow manually without any rule attachment:
 
@@ -285,16 +267,16 @@ curl -sS -X POST "$KIBANA_URL/api/workflows/workflow/<workflow-id>/run" \
 
 ## Troubleshooting
 
-| Symptom                                                                                         | Likely cause                                                                                   | Fix                                                                                                                                                                                                                               |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alerts fire on rules but no workflow run appears                                                | The rule has no Workflow action attached (every Cloud Loadgen rule installs with `actions=[]`) | Attach the workflow per [Attaching the workflow to alerting rules](#attaching-the-workflow-to-alerting-rules) above                                                                                                               |
-| Workflow runs succeed but no email arrives                                                      | Self-hosted with no preconfigured `elastic-cloud-email` connector                              | Apply Option A or Option B above                                                                                                                                                                                                  |
-| Workflow aborts on `validate_email_connector` with 404                                          | `inputs.emailConnector` doesn't match any connector on this deployment                         | Check **Stack Management → Connectors** for the connector ID; pass the correct ID via `inputs.emailConnector` (self-hosted: see Option A / Option B above)                                                                        |
-| Notify step errors with `connector not found` (older workflow version, no pre-flight)           | The `emailConnector` / `slackConnector` input value doesn't match any connector                | Same as above; the pre-flight step in the current YAML normally catches this before `notify_email` runs                                                                                                                           |
-| `lookup_affected_ci` returns 0 hits                                                             | ServiceNow CMDB data not shipped, or shipped before the cross-cloud enrichment fix             | Re-ship CMDB data with a current build of Cloud Loadgen for Elastic; verify `event.module` of CMDB docs is `servicenow` (not `aws`/`gcp`/`azure`) — see [advanced-data-types.md](./advanced-data-types.md)                        |
-| `find_pipeline_user` / `find_open_incidents` fail with sort validation                          | Workflows v1.0.0 strict-schema rejects the named `elasticsearch.search` action's sort body     | The bundled YAML already routes those steps through `elasticsearch.request`; if you customised them, mirror that pattern. On 9.4+ you can also pre-validate the YAML via `POST /api/workflows/_workflows/_validate` before saving |
-| `open_case` errors with `Invalid option: expected "cases"\|"observability"\|"securitySolution"` | The Cases plugin is bound to a fixed set of owners; the workflow uses `observability`          | Keep `owner: "observability"` (or set to `cases` / `securitySolution` to match your space)                                                                                                                                        |
-| Notification fires but enriched fields are blank                                                | The CMDB lookup ran but didn't match any CI                                                    | Make sure the data-pipeline chain and CMDB were shipped under the same labelling (`DATA_ENGINEERING_USERS`, `mwaa-globex-prod`, `emr-analytics-cluster`, …)                                                                       |
+| Symptom                                                                                         | Likely cause                                                                               | Fix                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alerts fire on rules but no workflow run appears                                                | No action policy matches the rule's routing tags                                           | Create a policy per [Attaching the workflow to alerting rules](#attaching-the-workflow-to-alerting-rules) above                                                                                                                   |
+| Workflow runs succeed but no email arrives                                                      | Self-hosted with no preconfigured `elastic-cloud-email` connector                          | Apply Option A or Option B above                                                                                                                                                                                                  |
+| Workflow aborts on `validate_email_connector` with 404                                          | `inputs.emailConnector` doesn't match any connector on this deployment                     | Check **Stack Management → Connectors** for the connector ID; pass the correct ID via `inputs.emailConnector` (self-hosted: see Option A / Option B above)                                                                        |
+| Notify step errors with `connector not found` (older workflow version, no pre-flight)           | The `emailConnector` / `slackConnector` input value doesn't match any connector            | Same as above; the pre-flight step in the current YAML normally catches this before `notify_email` runs                                                                                                                           |
+| `lookup_affected_ci` returns 0 hits                                                             | ServiceNow CMDB data not shipped, or shipped before the cross-cloud enrichment fix         | Re-ship CMDB data with a current build of Cloud Loadgen for Elastic; verify `event.module` of CMDB docs is `servicenow` (not `aws`/`gcp`/`azure`) — see [advanced-data-types.md](./advanced-data-types.md)                        |
+| `find_pipeline_user` / `find_open_incidents` fail with sort validation                          | Workflows v1.0.0 strict-schema rejects the named `elasticsearch.search` action's sort body | The bundled YAML already routes those steps through `elasticsearch.request`; if you customised them, mirror that pattern. On 9.4+ you can also pre-validate the YAML via `POST /api/workflows/_workflows/_validate` before saving |
+| `open_case` errors with `Invalid option: expected "cases"\|"observability"\|"securitySolution"` | The Cases plugin is bound to a fixed set of owners; the workflow uses `observability`      | Keep `owner: "observability"` (or set to `cases` / `securitySolution` to match your space)                                                                                                                                        |
+| Notification fires but enriched fields are blank                                                | The CMDB lookup ran but didn't match any CI                                                | Make sure the data-pipeline chain and CMDB were shipped under the same labelling (`DATA_ENGINEERING_USERS`, `mwaa-globex-prod`, `emr-analytics-cluster`, …)                                                                       |
 
 ## EventBridge → ServiceNow Incident Creation Workflow
 
@@ -322,7 +304,7 @@ EventBridge rule fires (scheduler failure, health event, DLQ overflow)
 
 **Wire it up:**
 
-1. Attach to the two EventBridge rules — `[CloudLoadGen] EventBridge — Failed Invocations` and `[CloudLoadGen] EventBridge — Dead Letter Events` — in **Stack Management → Rules → Actions → Workflow**.
+1. Create an action policy that matches the `eventbridge` routing tag on `[CloudLoadGen] EventBridge — Failed Invocations` and `[CloudLoadGen] EventBridge — Dead Letter Events`, and point it at this workflow. A policy that matches `cloudloadgen` would also run it for every other loadgen alert.
 2. Set `inputs.servicenowConnector` to your connector ID.
 3. Optionally set `inputs.defaultAssignmentGroup` to match your ServiceNow group structure.
 4. Enable the workflow in **Stack Management → Workflows**.

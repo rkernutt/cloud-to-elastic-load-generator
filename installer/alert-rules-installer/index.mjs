@@ -15,7 +15,11 @@ import readline from "readline";
 import { readFileSync, readdirSync, existsSync } from "fs";
 import { fileURLToPath } from "url";
 import { join, dirname } from "path";
-import { buildArtifactsFromRelatedDashboards } from "../../scripts/_lib/dashboardId.mjs";
+import { dashboardSavedObjectId } from "../../scripts/_lib/dashboardId.mjs";
+import {
+  ALERTING_V2_RULE_PATH,
+  universalRuleRequestBody,
+} from "../../scripts/_lib/universalAlert.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -104,23 +108,36 @@ function createKibanaClient(baseUrl, apiKey) {
 
     /** @returns {Promise<object|null>} Parsed rule, or null if not found (404). */
     async getRule(ruleId) {
-      const path = `/api/alerting/rule/${encodeURIComponent(ruleId)}`;
+      const path = `${ALERTING_V2_RULE_PATH}/${encodeURIComponent(ruleId)}`;
       const result = await request("GET", path, { allow404: true });
       if (result && result._status === 404) return null;
       return result;
     },
 
     async createRule(ruleId, ruleBody) {
-      const path = `/api/alerting/rule/${encodeURIComponent(ruleId)}`;
-      return request("POST", path, { body: ruleBody });
+      const path = `${ALERTING_V2_RULE_PATH}/${encodeURIComponent(ruleId)}`;
+      return request("PUT", path, { body: ruleBody });
     },
 
     /** @returns {Promise<'deleted'|'not_found'>} */
     async deleteRule(ruleId) {
-      const path = `/api/alerting/rule/${encodeURIComponent(ruleId)}`;
+      const path = `${ALERTING_V2_RULE_PATH}/${encodeURIComponent(ruleId)}`;
       const result = await request("DELETE", path, { allow404: true });
       if (result && result._status === 404) return "not_found";
       return "deleted";
+    },
+
+    /** Remove a pre-9.6 `.es-query` rule that used the same id. */
+    async deleteClassicRule(ruleId) {
+      const path = `/api/alerting/rule/${encodeURIComponent(ruleId)}`;
+      try {
+        const existing = await request("GET", path, { allow404: true });
+        if (!existing || existing._status === 404 || !("id" in existing)) return false;
+        await request("DELETE", path, { allow404: true });
+        return true;
+      } catch {
+        return false;
+      }
     },
   };
 }
@@ -404,17 +421,29 @@ async function main() {
 
     for (const rule of selectedRules) {
       const { id } = rule;
-      const labelName = typeof rule.name === "string" ? rule.name : "";
+      const labelName =
+        typeof rule.metadata?.name === "string"
+          ? rule.metadata.name
+          : typeof rule.name === "string"
+            ? rule.name
+            : "";
       try {
         const existing = await client.getRule(id);
         if (!ruleExistsResponse(existing)) {
-          console.log(`  – ${id}${labelName ? ` — ${labelName}` : ""} — not installed, skipping`);
-          notFoundCount++;
+          const removedClassic = await client.deleteClassicRule(id);
+          if (removedClassic) {
+            console.log(`  ✓ ${id}${labelName ? ` — ${labelName}` : ""} — deleted classic rule`);
+            deletedCount++;
+          } else {
+            console.log(`  – ${id}${labelName ? ` — ${labelName}` : ""} — not installed, skipping`);
+            notFoundCount++;
+          }
           continue;
         }
 
         const outcome = await client.deleteRule(id);
-        if (outcome === "not_found") {
+        const removedClassic = await client.deleteClassicRule(id);
+        if (outcome === "not_found" && !removedClassic) {
           console.log(
             `  – ${id}${labelName ? ` — ${labelName}` : ""} — not found on delete, skipping`
           );
@@ -453,19 +482,21 @@ async function main() {
     let dashboardsLinked = 0;
 
     for (const rule of selectedRules) {
-      const { id, relatedDashboards, ...ruleBody } = rule;
-      const labelName = typeof rule.name === "string" ? rule.name : "";
+      const { id } = rule;
+      const labelName =
+        typeof rule.metadata?.name === "string"
+          ? rule.metadata.name
+          : typeof rule.name === "string"
+            ? rule.name
+            : "";
 
-      // Resolve `relatedDashboards` titles to deterministic dashboard
-      // saved-object IDs and emit them as `artifacts.dashboards` so the
-      // Alert Details page surfaces the related dashboards under a
-      // "Related dashboards" tab. The CLI doesn't know which dashboards
-      // are actually installed on the target cluster — we always emit
-      // the IDs and let Kibana skip any missing references at display
-      // time. Available from Kibana 8.19 / 9.1+; older versions ignore
-      // unknown fields, so this is safe to send unconditionally.
-      const artifacts = buildArtifactsFromRelatedDashboards(relatedDashboards);
-      const finalBody = artifacts ? { ...ruleBody, artifacts } : ruleBody;
+      // Resolve dashboard titles and the investigation guide into Universal
+      // Alerting artifacts. The CLI always emits the IDs; Kibana shows
+      // nothing for a dashboard that is not installed.
+      const finalBody = universalRuleRequestBody(rule, dashboardSavedObjectId);
+      const dashboardCount = Array.isArray(finalBody.artifacts)
+        ? finalBody.artifacts.filter((artifact) => artifact.type === "dashboard").length
+        : 0;
 
       try {
         const existing = await client.getRule(id);
@@ -474,16 +505,23 @@ async function main() {
             `  ✓ ${id}${labelName ? ` — ${labelName}` : ""} — already installed, skipping`
           );
           skippedCount++;
+          if (await client.deleteClassicRule(id)) {
+            console.log(`  – ${id} — removed the previous classic alerting rule`);
+          }
           continue;
         }
 
         await client.createRule(id, finalBody);
-        const linkSuffix = artifacts
-          ? ` (linked ${artifacts.dashboards.length} dashboard${artifacts.dashboards.length === 1 ? "" : "s"})`
-          : "";
+        if (await client.deleteClassicRule(id)) {
+          console.log(`  – ${id} — removed the previous classic alerting rule`);
+        }
+        const linkSuffix =
+          dashboardCount > 0
+            ? ` (linked ${dashboardCount} dashboard${dashboardCount === 1 ? "" : "s"})`
+            : "";
         console.log(`  ✓ ${id}${labelName ? ` — ${labelName}` : ""} — installed${linkSuffix}`);
         installedCount++;
-        if (artifacts) dashboardsLinked += artifacts.dashboards.length;
+        if (dashboardCount > 0) dashboardsLinked += dashboardCount;
       } catch (err) {
         const msg = err.message ?? String(err);
         if (msg.includes("409") || msg.toLowerCase().includes("already exists")) {

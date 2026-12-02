@@ -5,9 +5,9 @@
  *
  * Used by:
  *   - installer/alert-rules-installer/index.mjs (resolves relatedDashboards
- *     → artifacts.dashboards before POSTing each rule).
+ *     → Universal Alerting dashboard artifacts before putting each rule).
  *   - scripts/export-standalone-assets.mjs (rewrites relatedDashboards to
- *     artifacts.dashboards so the `assets/` mirror is paste-ready).
+ *     dashboard artifacts so the `assets/` mirror is paste-ready).
  *
  * Important: the byte-for-byte hash format must match the TS version because
  * dashboards installed by the wizard use SHA-1(seed) → UUID v4-shaped
@@ -16,6 +16,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { buildUniversalRuleArtifacts } from "./universalAlert.mjs";
 
 function sha1Hex(message) {
   return createHash("sha1").update(message, "utf8").digest("hex");
@@ -47,12 +48,8 @@ export function dashboardSavedObjectId(title) {
  * resolvable dashboards so callers can omit the field entirely.
  */
 export function buildArtifactsFromRelatedDashboards(relatedDashboards) {
-  if (!Array.isArray(relatedDashboards) || relatedDashboards.length === 0) {
-    return null;
-  }
-  const dashboards = relatedDashboards
-    .filter((t) => typeof t === "string" && t.length > 0)
-    .map((title) => ({ id: dashboardSavedObjectId(title) }));
-  if (dashboards.length === 0) return null;
-  return { dashboards };
+  return buildUniversalRuleArtifacts({
+    relatedDashboards,
+    resolveDashboardId: dashboardSavedObjectId,
+  });
 }

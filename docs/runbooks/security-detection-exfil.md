@@ -244,7 +244,7 @@ FROM logs-aws.waf-*
 
 ## See also
 
-- [Data Exfiltration Chain runbook (stack rules)](./data-exfil-chain-alerts.md) — the chain-scenario `.es-query` rules for the full exfil chain.
+- [Data Exfiltration Chain runbook (stack rules)](./data-exfil-chain-alerts.md) — the chain-scenario Universal Alerting rules for the full exfil chain.
 - [IAM PrivEsc detection runbook](./security-detection-iam-privesc.md) — privilege escalation often precedes data exfiltration.
 - [SOC Demo Setup](../SOC-DEMO-SETUP.md) — full walkthrough using these rules with Attack Discovery and Agent Builder.
 - [Workflow deployment guide](../workflow-deployment.md) — the security alert enrichment workflow adds CMDB context to notifications.

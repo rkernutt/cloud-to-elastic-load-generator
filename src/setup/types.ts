@@ -30,33 +30,36 @@ export interface DashboardDef {
 
 export interface AlertRuleEntry {
   id: string;
-  name: string;
-  rule_type_id: string;
-  consumer: string;
-  schedule: { interval: string };
-  tags: string[];
+  /** Created disabled. The setup wizard can enable rules after install. */
   enabled: boolean;
-  params: Record<string, unknown>;
-  actions: unknown[];
-  notify_when: string;
+  /** Universal Alerting mode. `alert` tracks a lifecycle until recovery. */
+  kind: "alert";
+  metadata: {
+    name: string;
+    description?: string;
+    tags: string[];
+    /** Links the rule to an action policy that matches this tag. */
+    routing_tags: string[];
+  };
+  schedule: { every: string; lookback: string };
+  time_field: string;
+  query: {
+    base: string;
+    breach?: { segment: string };
+  };
+  recovery: { strategy: "no_breach" };
+  no_data: { strategy: "ignore" };
+  grouping?: { fields: string[] };
+  builder?: { type: string };
   /**
-   * Optional list of dashboard titles to link to this rule via Kibana's
-   * `artifacts.dashboards` schema. The installer resolves each title to its
-   * deterministic dashboard saved-object ID at install time and emits an
-   * `artifacts: { dashboards: [{ id }] }` block on the POSTed rule, so the
-   * Alert Details page surfaces these dashboards under a "Related dashboards"
-   * tab whenever a rule fires. Unknown titles are skipped silently — useful
-   * for clusters where the user opted out of installing some dashboards.
-   *
-   * Available from Kibana 8.19 / 9.1+; older Kibana versions ignore the field.
-   * See https://github.com/elastic/kibana/pull/216292 for the schema.
+   * Dashboard titles resolved at install time into Universal Alerting
+   * dashboard artifacts. Not sent to the API as-is. Titles the user did
+   * not install are skipped.
    */
   relatedDashboards?: string[];
   /**
-   * Markdown investigation guide stored in the rule JSON for reference and
-   * KB indexing. Not sent to the Kibana alerting API (`.es-query` rules do
-   * not support `artifacts.investigationGuide`). Full guides live in
-   * `docs/runbooks/` and the `kb-cloudloadgen-soc` index.
+   * Markdown investigation guide. Installers send it as a `runbook` artifact.
+   * Also indexed into `kb-cloudloadgen-soc`. Full guides live in `docs/runbooks/`.
    */
   investigationGuide?: string;
 }

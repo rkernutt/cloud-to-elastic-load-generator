@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-azure-security-defender-alert",
-      "name": "[CloudLoadGen] Azure Security Finding Chain — Defender Alert",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.defender\"}},{\"term\":{\"event.kind\":\"alert\"}}]}}}",
-        "index": ["logs-azure.defender*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Security Finding Chain — Defender Alert",
+        "description": "The threat detector raised a HIGH or CRITICAL finding.",
+        "tags": ["cloudloadgen", "azure-security-chain"],
+        "routing_tags": ["cloudloadgen", "azure-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.defender* | WHERE event.dataset == \"azure.defender\" AND event.kind == \"alert\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure Security Finding Chain — overview",
         "Azure Defender For Cloud — overview"
@@ -35,85 +40,100 @@
     },
     {
       "id": "cloudloadgen-azure-security-chain-burst",
-      "name": "[CloudLoadGen] Azure Security Finding Chain — Multi-Stage Chain Burst",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [2],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.kind\":\"alert\"}},{\"bool\":{\"should\":[{\"term\":{\"event.dataset\":\"azure.defender\"}},{\"term\":{\"event.dataset\":\"azure.sentinel\"}},{\"term\":{\"event.dataset\":\"azure.activity_log\"}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-azure.defender*", "logs-azure.sentinel*", "logs-azure.activitylogs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Security Finding Chain — Multi-Stage Chain Burst",
+        "description": "Multiple alert-class docs across detectors in a short window.",
+        "tags": ["cloudloadgen", "azure-security-chain"],
+        "routing_tags": ["cloudloadgen", "azure-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.defender*, logs-azure.sentinel*, logs-azure.activitylogs* | WHERE event.kind == \"alert\" AND (event.dataset == \"azure.defender\" OR event.dataset == \"azure.sentinel\" OR event.dataset == \"azure.activity_log\") | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 2"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["Azure Security Finding Chain — overview"],
       "investigationGuide": "# Multi-Stage Chain Burst\n\nMultiple alert-class docs across detectors in a short window.\n\n## Triage\n1. Detector breakdown: `FROM logs-azure.defender-*, logs-azure.sentinel-*, logs-azure.activitylogs-* | WHERE @timestamp > NOW() - 30m AND event.kind == \"alert\" | STATS findings = COUNT(*) BY event.dataset | SORT findings DESC`\n2. One detector spiking = less interesting; three = investigate\n3. Check for shared source.ip or user.name\n\n## Escalate when\n- Spike crosses three or more detectors with shared pivot\n- Includes HIGH/CRITICAL severity findings"
     },
     {
       "id": "cloudloadgen-azure-security-sentinel-incident",
-      "name": "[CloudLoadGen] Azure Security Finding Chain — Sentinel Incident Created",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.sentinel\"}},{\"term\":{\"event.kind\":\"alert\"}}]}}}",
-        "index": ["logs-azure.sentinel*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Security Finding Chain — Sentinel Incident Created",
+        "description": "A Sentinel incident aggregates correlated detections — review entities and tactics.",
+        "tags": ["cloudloadgen", "azure-security-chain"],
+        "routing_tags": ["cloudloadgen", "azure-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.sentinel* | WHERE event.dataset == \"azure.sentinel\" AND event.kind == \"alert\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["Azure Security Finding Chain — overview", "Azure Sentinel — overview"],
       "investigationGuide": "# Sentinel Incident Created\n\nA Sentinel incident aggregates correlated detections — review entities and tactics.\n\n## Triage\n1. Recent incidents: `FROM logs-azure.sentinel-* | WHERE @timestamp > NOW() - 1h AND event.kind == \"alert\" | STATS incidents = COUNT(*) BY user.name | SORT incidents DESC | LIMIT 25`\n2. One noisy analytic rule vs. many principals — breadth and new entities are higher signal\n3. Cross-check Defender alerts, `logs-azure.defender_recommendations-*` posture (e.g. `azure.defender_recommendations.status`), and Activity Logs in the same window\n\n## Escalate when\n- Incident touches regulated workloads (PCI, HIPAA, SOC 2)\n- Same resource or principal is unhealthy across Defender for Cloud recommendations and Sentinel"
     },
     {
       "id": "cloudloadgen-azure-security-high-severity",
-      "name": "[CloudLoadGen] Azure Security Finding Chain — Defender High Severity",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [3],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.defender\"}},{\"term\":{\"azure.defender.severity\":\"High\"}}]}}}",
-        "index": ["logs-azure.defender*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Security Finding Chain — Defender High Severity",
+        "description": "Burst of findings with external source IPs — likely external scanner or attacker.",
+        "tags": ["cloudloadgen", "azure-security-chain"],
+        "routing_tags": ["cloudloadgen", "azure-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.defender* | WHERE event.dataset == \"azure.defender\" AND azure.defender.severity == \"High\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 3"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure Security Finding Chain — overview",
         "Azure Defender For Cloud — overview"

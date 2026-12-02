@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-data-pipeline-failure-rate",
-      "name": "[CloudLoadGen] Data Pipeline — High Failure Rate",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [3],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.outcome\":\"failure\"}},{\"exists\":{\"field\":\"labels.pipeline_run_id\"}}],\"must_not\":[{\"term\":{\"event.dataset\":\"aws.glue_dataquality\"}}]}}}",
-        "index": ["logs-aws.mwaa*", "logs-aws.emr*", "logs-aws.glue*", "logs-aws.stepfunctions*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — High Failure Rate",
+        "description": "The orchestrator is logging more failures than normal. Glue Data Quality rule failures (`event.dataset: aws.glue_dataquality`) are excluded on purpose — the DQ job's ruleset-failure action is `None`, so a failed rule never fails the DAG; it is surfaced by the DQ score / DQ rules rules instead.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.mwaa*, logs-aws.emr*, logs-aws.glue*, logs-aws.stepfunctions* | WHERE event.outcome == \"failure\" AND labels.pipeline_run_id IS NOT NULL AND NOT (event.dataset == \"aws.glue_dataquality\") | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 3"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — overview",
         "Amazon MWAA — Managed Airflow",
@@ -36,29 +41,34 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-null-data",
-      "name": "[CloudLoadGen] Data Pipeline — Null/Empty Data Detected (Glue DQ RowCount)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.glue_dataquality\"}},{\"term\":{\"aws.glue_dataquality.failed_rule_types\":\"RowCount\"}}]}}}",
-        "index": ["logs-aws.glue_dataquality*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — Null/Empty Data Detected (Glue DQ RowCount)",
+        "description": "The Glue Data Quality job's `RowCount > 0` rule FAILED on the Parquet output of a pipeline run (evaluation message `Value: 0 does not meet the constraint requirement!`) — the Spark job wrote an empty dataset, so the upstream load silently produced nothing. The result arrives from the Confluent topic `glue.dq.results` via the Elastic Agent Kafka input (`event.dataset: aws.glue_dataquality`). Because the DQ job's ruleset-failure action is `None`, the DAG still reports success — this rule is the only signal.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.glue_dataquality* | WHERE event.dataset == \"aws.glue_dataquality\" AND aws.glue_dataquality.failed_rule_types == \"RowCount\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — overview",
         "AWS Glue — Jobs & Performance",
@@ -68,29 +78,34 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-emr-error",
-      "name": "[CloudLoadGen] Data Pipeline — EMR/Spark Processing Error",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.emr_logs\"}},{\"exists\":{\"field\":\"error.type\"}}]}}}",
-        "index": ["logs-aws.emr*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — EMR/Spark Processing Error",
+        "description": "The compute cluster is logging exceptions.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.emr* | WHERE event.dataset == \"aws.emr_logs\" AND error.type IS NOT NULL | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — overview",
         "Amazon EMR — Clusters & Job Performance",
@@ -100,29 +115,34 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-s3-format-error",
-      "name": "[CloudLoadGen] Data Pipeline — S3 Source File Format Error",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.s3access\"}},{\"bool\":{\"should\":[{\"wildcard\":{\"aws.s3access.key\":{\"value\":\"*%*\"}}},{\"bool\":{\"must_not\":{\"wildcard\":{\"aws.s3access.key\":{\"value\":\"*.avro\"}}}}}]}}]}}}",
-        "index": ["logs-aws.s3access*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — S3 Source File Format Error",
+        "description": "An unexpected file format landed in the source bucket.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.s3access* | WHERE event.dataset == \"aws.s3access\" AND (aws.s3access.key LIKE \"*%*\" OR NOT (aws.s3access.key LIKE \"*.avro\")) | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — overview",
         "Amazon S3 — Access & Errors",
@@ -132,29 +152,34 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-slow-run",
-      "name": "[CloudLoadGen] Data Pipeline — Slow Pipeline Run (>60s)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.mwaa\"}},{\"term\":{\"event.action\":\"dag_completed\"}},{\"range\":{\"aws.mwaa.duration_ms\":{\"gt\":60000}}}]}}}",
-        "index": ["logs-aws.mwaa*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — Slow Pipeline Run (>60s)",
+        "description": "A DAG exceeded its informal SLA.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.mwaa* | WHERE event.dataset == \"aws.mwaa\" AND event.action == \"dag_completed\" AND aws.mwaa.duration_ms > 60000 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — overview",
         "Amazon MWAA — Managed Airflow",
@@ -164,29 +189,34 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-schema-drift",
-      "name": "[CloudLoadGen] Data Pipeline — Glue DQ schema-drift rules failed",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline", "schema-drift"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.glue_dataquality\"}},{\"terms\":{\"aws.glue_dataquality.failed_rule_types\":[\"ColumnExists\",\"ColumnCount\",\"ColumnDataType\"]}}]}}}",
-        "index": ["logs-aws.glue_dataquality*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — Glue DQ schema-drift rules failed",
+        "description": "The Glue Data Quality job evaluated its DQDL ruleset against the Parquet output of a pipeline run and one or more schema rules FAILED — `ColumnExists` (a column disappeared, message `Input data does not include column <col>!`), `ColumnCount` (a column was added or removed) or `ColumnDataType` (a column changed type). The result arrives from the Confluent topic `glue.dq.results` via the Elastic Agent Kafka input (`event.dataset: aws.glue_dataquality`); the run is also tagged `labels.schema_drift_detected: \"true\"`. The DQ job's ruleset-failure action is `None`, so the DAG still succeeds — the drift is only visible through the DQ score/state and `aws.mwaa.quality_check == \"SCHEMA_DRIFT\"`.",
+        "tags": ["cloudloadgen", "data-pipeline", "schema-drift"],
+        "routing_tags": ["cloudloadgen", "data-pipeline", "schema-drift"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.glue_dataquality* | WHERE event.dataset == \"aws.glue_dataquality\" AND aws.glue_dataquality.failed_rule_types IN (\"ColumnExists\", \"ColumnCount\", \"ColumnDataType\") | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — overview",
         "AWS Glue — Jobs & Performance",
@@ -196,31 +226,31 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-dq-score-low",
-      "name": "[CloudLoadGen] Data Pipeline — Glue DQ score below 0.9 (per run)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline", "data-quality", "kafka"],
       "enabled": false,
-      "params": {
-        "searchType": "esqlQuery",
-        "esqlQuery": {
-          "esql": "FROM logs-aws.glue_dataquality* | WHERE aws.glue_dataquality.score < 0.9 | STATS score = MIN(aws.glue_dataquality.score), state = MV_CONCAT(VALUES(aws.glue_dataquality.state), \",\"), rules_failed = MAX(aws.glue_dataquality.rules.failed), rules_total = MAX(aws.glue_dataquality.rules.total), failed_rules = MV_CONCAT(VALUES(aws.glue_dataquality.failed_rules), \" | \"), failed_rule_types = MV_CONCAT(VALUES(aws.glue_dataquality.failed_rule_types), \",\"), result_id = MV_CONCAT(VALUES(aws.glue_dataquality.result_id), \",\"), job_run_id = MV_CONCAT(VALUES(aws.glue_dataquality.job.run_id), \",\"), kafka_topic = MV_CONCAT(VALUES(kafka.topic), \",\"), kafka_partition = MAX(kafka.partition), kafka_offset = MAX(kafka.offset), evaluated_at = MAX(@timestamp) BY run_id = labels.pipeline_run_id, dag = labels.dag_id, job = aws.glue_dataquality.job.name, ruleset = aws.glue_dataquality.ruleset_name, mode = labels.orchestration_mode | SORT score ASC | LIMIT 100"
-        },
-        "timeField": "@timestamp",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [0],
-        "thresholdComparator": ">",
-        "size": 100,
-        "aggType": "count",
-        "groupBy": "row",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — Glue DQ score below 0.9 (per run)",
+        "description": "The Glue Data Quality job (`glue_dq_evaluate` / `EvaluateDataQuality` stage) evaluated its DQDL ruleset against the Parquet output of a pipeline run and the overall score (`aws.glue_dataquality.score`, share of rules that passed) dropped below 0.9. The result is read from the Confluent topic `glue.dq.results` by the Elastic Agent Kafka input (`event.dataset: aws.glue_dataquality`). One alert fires per (run, DQ job, ruleset), and the alert context already carries: `run_id` (labels.pipeline_run_id), `dag`, `job` (the Glue DQ job name), `ruleset`, `mode` (mwaa|eventbridge|manual), `score`, `state` (SUCCEEDED|FAILED), `rules_failed` / `rules_total`, `failed_rules` (the DQDL rule strings that failed), `failed_rule_types`, `result_id` (Glue DQ ResultId), `job_run_id` (Glue JobRunId — the CloudWatch log stream under `/aws-glue/jobs/output`), and `kafka_topic` / `kafka_partition` / `kafka_offset` (the exact record on the topic).",
+        "tags": ["cloudloadgen", "data-pipeline", "data-quality", "kafka"],
+        "routing_tags": ["cloudloadgen", "data-pipeline", "data-quality", "kafka"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.glue_dataquality* | WHERE aws.glue_dataquality.score < 0.9 | STATS score = MIN(aws.glue_dataquality.score), state = MV_CONCAT(VALUES(aws.glue_dataquality.state), \",\"), rules_failed = MAX(aws.glue_dataquality.rules.failed), rules_total = MAX(aws.glue_dataquality.rules.total), failed_rules = MV_CONCAT(VALUES(aws.glue_dataquality.failed_rules), \" | \"), failed_rule_types = MV_CONCAT(VALUES(aws.glue_dataquality.failed_rule_types), \",\"), result_id = MV_CONCAT(VALUES(aws.glue_dataquality.result_id), \",\"), job_run_id = MV_CONCAT(VALUES(aws.glue_dataquality.job.run_id), \",\"), kafka_topic = MV_CONCAT(VALUES(kafka.topic), \",\"), kafka_partition = MAX(kafka.partition), kafka_offset = MAX(kafka.offset), evaluated_at = MAX(@timestamp) BY run_id = labels.pipeline_run_id, dag = labels.dag_id, job = aws.glue_dataquality.job.name, ruleset = aws.glue_dataquality.ruleset_name, mode = labels.orchestration_mode | SORT score ASC | LIMIT 100"
+      },
+      "grouping": {
+        "fields": ["run_id", "dag", "job", "ruleset", "mode"]
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — overview",
         "Data & Analytics Pipeline — run lineage",
@@ -230,31 +260,31 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-lineage-job-failed",
-      "name": "[CloudLoadGen] Data Pipeline — Lineage: job failed (per run)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline", "lineage", "openlineage"],
       "enabled": false,
-      "params": {
-        "searchType": "esqlQuery",
-        "esqlQuery": {
-          "esql": "FROM logs-aws.openlineage* | WHERE aws.openlineage.event_type == \"FAIL\" | STATS error = MV_CONCAT(VALUES(error.message), \" | \"), inputs = MV_CONCAT(VALUES(aws.openlineage.inputs), \" | \"), integration = MV_CONCAT(VALUES(aws.openlineage.job.integration), \",\"), failed_at = MAX(@timestamp), owner = MV_CONCAT(VALUES(user.name), \",\") BY run_id = labels.pipeline_run_id, dag = labels.dag_id, job = aws.openlineage.job.name, mode = labels.orchestration_mode | SORT failed_at DESC | LIMIT 100"
-        },
-        "timeField": "@timestamp",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [0],
-        "thresholdComparator": ">",
-        "size": 100,
-        "aggType": "count",
-        "groupBy": "row",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — Lineage: job failed (per run)",
+        "description": "An OpenLineage `FAIL` event was emitted for a job in a pipeline run. One alert fires per (run, job), and the alert context already carries what you need: `run_id` (labels.pipeline_run_id), `dag`, `job` (DAG-level `<dag_id>`, task-level `<dag_id>.<task_id>`, or the Spark job name), `mode` (mwaa|eventbridge|manual), `integration` (AIRFLOW|SPARK), `error`, `inputs` (the dataset URIs the job read), and `owner` (the DAG owner).",
+        "tags": ["cloudloadgen", "data-pipeline", "lineage", "openlineage"],
+        "routing_tags": ["cloudloadgen", "data-pipeline", "lineage", "openlineage"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.openlineage* | WHERE aws.openlineage.event_type == \"FAIL\" | STATS error = MV_CONCAT(VALUES(error.message), \" | \"), inputs = MV_CONCAT(VALUES(aws.openlineage.inputs), \" | \"), integration = MV_CONCAT(VALUES(aws.openlineage.job.integration), \",\"), failed_at = MAX(@timestamp), owner = MV_CONCAT(VALUES(user.name), \",\") BY run_id = labels.pipeline_run_id, dag = labels.dag_id, job = aws.openlineage.job.name, mode = labels.orchestration_mode | SORT failed_at DESC | LIMIT 100"
+      },
+      "grouping": {
+        "fields": ["run_id", "dag", "job", "mode"]
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — run lineage",
         "Data & Analytics Pipeline — overview"
@@ -263,31 +293,31 @@
     },
     {
       "id": "cloudloadgen-data-pipeline-lineage-stage-slow",
-      "name": "[CloudLoadGen] Data Pipeline — Lineage: job slower than baseline (>2× p50)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline", "lineage", "openlineage"],
       "enabled": false,
-      "params": {
-        "searchType": "esqlQuery",
-        "esqlQuery": {
-          "esql": "FROM logs-aws.openlineage* | WHERE aws.openlineage.run.duration_ms IS NOT NULL AND aws.openlineage.job.type != \"DAG\" | STATS duration_ms = MAX(aws.openlineage.run.duration_ms), finished_at = MAX(@timestamp), inputs = MV_CONCAT(VALUES(aws.openlineage.inputs), \" | \") BY run_id = labels.pipeline_run_id, dag = labels.dag_id, job = aws.openlineage.job.name, mode = labels.orchestration_mode | INLINE STATS baseline_p50_ms = PERCENTILE(duration_ms, 50), baseline_p95_ms = PERCENTILE(duration_ms, 95), runs_in_window = COUNT() BY job | WHERE runs_in_window >= 3 AND duration_ms > 2 * baseline_p50_ms | EVAL ratio_pct = ROUND(100.0 * duration_ms / baseline_p50_ms, 0) | SORT ratio_pct DESC | LIMIT 100"
-        },
-        "timeField": "@timestamp",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [0],
-        "thresholdComparator": ">",
-        "size": 100,
-        "aggType": "count",
-        "groupBy": "row",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Pipeline — Lineage: job slower than baseline (>2× p50)",
+        "description": "A single job (Airflow task or Spark job — DAG-level rows are excluded) took more than twice the median duration of the same job across the other runs in the 30-minute window. One alert fires per (run, job).",
+        "tags": ["cloudloadgen", "data-pipeline", "lineage", "openlineage"],
+        "routing_tags": ["cloudloadgen", "data-pipeline", "lineage", "openlineage"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.openlineage* | WHERE aws.openlineage.run.duration_ms IS NOT NULL AND aws.openlineage.job.type != \"DAG\" | STATS duration_ms = MAX(aws.openlineage.run.duration_ms), finished_at = MAX(@timestamp), inputs = MV_CONCAT(VALUES(aws.openlineage.inputs), \" | \") BY run_id = labels.pipeline_run_id, dag = labels.dag_id, job = aws.openlineage.job.name, mode = labels.orchestration_mode | INLINE STATS baseline_p50_ms = PERCENTILE(duration_ms, 50), baseline_p95_ms = PERCENTILE(duration_ms, 95), runs_in_window = COUNT() BY job | WHERE runs_in_window >= 3 AND duration_ms > 2 * baseline_p50_ms | EVAL ratio_pct = ROUND(100.0 * duration_ms / baseline_p50_ms, 0) | SORT ratio_pct DESC | LIMIT 100"
+      },
+      "grouping": {
+        "fields": ["run_id", "dag", "job", "mode"]
+      },
       "relatedDashboards": [
         "Data & Analytics Pipeline — run lineage",
         "Data & Analytics Pipeline — overview"

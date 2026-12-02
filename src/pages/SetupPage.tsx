@@ -33,6 +33,7 @@ import {
 import type { CloudId } from "../cloud/types";
 import { useTheme } from "../theme/themeContext";
 import type { ServiceGroup } from "../data/serviceGroups";
+import { ALERTING_V2_RULE_PATH } from "../../scripts/_lib/universalAlert.mjs";
 import type {
   AlertRuleEntry,
   AlertRuleFile,
@@ -1863,8 +1864,9 @@ export function SetupPage({
     ]);
     for (const f of ALERT_RULE_FILES) {
       for (const r of f.rules) {
-        const serviceTags = (r.tags ?? []).filter((t) => !GENERIC_RULE_TAGS.has(t));
-        const serviceId = serviceTags[0] || r.tags?.find((t) => t !== "cloudloadgen") || f.group;
+        const serviceTags = (r.metadata.tags ?? []).filter((t) => !GENERIC_RULE_TAGS.has(t));
+        const serviceId =
+          serviceTags[0] || r.metadata.tags?.find((t) => t !== "cloudloadgen") || f.group;
         ensure(serviceId).alertRules.push(r);
       }
     }
@@ -1992,7 +1994,7 @@ export function SetupPage({
           (j) => j.id.toLowerCase().includes(q) || j.description.toLowerCase().includes(q)
         ) ||
         pack.alertRules.some(
-          (r) => r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)
+          (r) => r.id.toLowerCase().includes(q) || r.metadata.name.toLowerCase().includes(q)
         )
     );
   }, [servicePackIndex, assetFilterQuery, DASHBOARDS]);
@@ -2326,9 +2328,14 @@ export function SetupPage({
     for (const rule of entries) {
       const rulePath = kibanaSpacePath(
         kibanaSpaceId,
+        `${ALERTING_V2_RULE_PATH}/${encodeURIComponent(rule.id)}`
+      );
+      const classicPath = kibanaSpacePath(
+        kibanaSpaceId,
         `/api/alerting/rule/${encodeURIComponent(rule.id)}`
       );
       try {
+        let removed = false;
         const existing = await proxyCall({
           baseUrl: kb,
           apiKey,
@@ -2337,27 +2344,48 @@ export function SetupPage({
           allow404: true,
         });
         if (
-          !existing ||
-          typeof existing !== "object" ||
-          !("id" in (existing as Record<string, unknown>))
+          existing &&
+          typeof existing === "object" &&
+          "id" in (existing as Record<string, unknown>)
         ) {
-          missing++;
-          continue;
+          await proxyCall({
+            baseUrl: kb,
+            apiKey,
+            path: rulePath,
+            method: "DELETE",
+          });
+          removed = true;
         }
-        await proxyCall({
+        const classic = await proxyCall({
           baseUrl: kb,
           apiKey,
-          path: rulePath,
-          method: "DELETE",
-        });
-        ok++;
+          path: classicPath,
+          method: "GET",
+          allow404: true,
+        }).catch(() => null);
+        if (
+          classic &&
+          typeof classic === "object" &&
+          "id" in (classic as Record<string, unknown>)
+        ) {
+          await proxyCall({
+            baseUrl: kb,
+            apiKey,
+            path: classicPath,
+            method: "DELETE",
+            allow404: true,
+          });
+          removed = true;
+        }
+        if (removed) ok++;
+        else missing++;
       } catch (e) {
         const msg = String(e);
         if (msg.includes("404") || msg.includes("Not Found")) {
           missing++;
         } else {
           fail++;
-          addLog(`  ✗ ${rule.name}: ${msg}`, "error");
+          addLog(`  ✗ ${rule.metadata.name}: ${msg}`, "error");
         }
       }
     }
@@ -3212,7 +3240,7 @@ export function SetupPage({
                             {pack.alertRules.map((r) => (
                               <div key={r.id} style={{ marginLeft: 8, marginBottom: 4 }}>
                                 <EuiText size="xs">
-                                  <EuiCode>{r.name}</EuiCode>
+                                  <EuiCode>{r.metadata.name}</EuiCode>
                                   <span
                                     style={{
                                       marginLeft: 8,
@@ -3220,7 +3248,7 @@ export function SetupPage({
                                     }}
                                   >
                                     {r.enabled ? "enabled" : "disabled by default"} ·{" "}
-                                    {r.schedule.interval}
+                                    {r.schedule.every} lookback {r.schedule.lookback}
                                   </span>
                                 </EuiText>
                               </div>

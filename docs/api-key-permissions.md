@@ -115,15 +115,18 @@ Inherits all ship-only privileges and adds asset management.
 
 These grant access to Kibana features via the `kibana-.kibana` application scope. The `space:*` resource means all Kibana spaces.
 
-| Privilege                            | Why                                                                                  |
-| ------------------------------------ | ------------------------------------------------------------------------------------ |
-| `feature_dashboard.all`              | Create, update, and delete Kibana dashboards                                         |
-| `feature_savedObjectsManagement.all` | Import dashboards via saved-object NDJSON import; manage saved objects               |
-| `feature_savedObjectsTagging.all`    | Create and assign the `cloudloadgen` tag to dashboards                               |
-| `feature_stackAlerts.all`            | Create, enable, disable, and delete Elasticsearch-query alerting rules               |
-| `feature_fleet.all`                  | Install and remove Fleet integrations (AWS, GCP, Azure, APM, cloud_security_posture) |
-| `feature_ml.all`                     | View ML jobs in Kibana UI (Elasticsearch-side `manage_ml` handles the API calls)     |
-| `feature_indexPatterns.all`          | Create data views used by dashboard panels                                           |
+| Privilege                                 | Why                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| `feature_dashboard.all`                   | Create, update, and delete Kibana dashboards                                         |
+| `feature_savedObjectsManagement.all`      | Import dashboards via saved-object NDJSON import; manage saved objects               |
+| `feature_savedObjectsTagging.all`         | Create and assign the `cloudloadgen` tag to dashboards                               |
+| `feature_stackAlerts.all`                 | Classic Kibana alerting rules                                                        |
+| `feature_alerting_v2_rules.all`           | Create, enable, and delete Kibana 9.6 Universal Alerting rules                       |
+| `feature_alerting_v2_alerts.all`          | View and triage Universal Alerting alerts                                            |
+| `feature_alerting_v2_action_policies.all` | Create action policies that invoke workflows for those alerts                        |
+| `feature_fleet.all`                       | Install and remove Fleet integrations (AWS, GCP, Azure, APM, cloud_security_posture) |
+| `feature_ml.all`                          | View ML jobs in Kibana UI (Elasticsearch-side `manage_ml` handles the API calls)     |
+| `feature_indexPatterns.all`               | Create data views used by dashboard panels                                           |
 
 ---
 
@@ -211,10 +214,10 @@ The complete list of Elasticsearch and Kibana API operations the tool performs, 
 - `POST /api/saved_objects/tag/{id}` — create `cloudloadgen` tag
 - `GET /api/data_views` — list data views
 - `POST /api/data_views/data_view` — create data views
-- `GET /api/alerting/rule/{id}` — check rule existence
-- `POST /api/alerting/rule/{id}` — create alerting rule
-- `POST /api/alerting/rule/{id}/_enable` — enable alerting rule
-- `DELETE /api/alerting/rule/{id}` — remove alerting rule
+- `GET /api/alerting/v2/rules/{id}` — check Universal Alerting rule existence
+- `PUT /api/alerting/v2/rules/{id}` — create or replace a Universal Alerting rule
+- `POST /api/alerting/v2/rules/{id}/_enable` — enable a Universal Alerting rule
+- `DELETE /api/alerting/v2/rules/{id}` — remove a Universal Alerting rule
 - `GET /api/fleet/epm/packages/{name}` — resolve Fleet package version
 - `POST /api/fleet/epm/packages/{name}/{version}` — install Fleet package
 - `DELETE /api/fleet/epm/packages/{name}/{version}` — remove Fleet package

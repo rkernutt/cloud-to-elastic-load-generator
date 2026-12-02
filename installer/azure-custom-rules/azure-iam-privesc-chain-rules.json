@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-azure-iam-risky-signin",
-      "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — Entra Risky Sign-In",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"azure.entra_id.riskLevel\":\"high\"}}]}}}",
-        "index": ["logs-azure.entra_id*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — Entra Risky Sign-In",
+        "description": "A sign-in was flagged with high risk by Entra ID.",
+        "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "azure-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.entra_id* | WHERE azure.entra_id.riskLevel == \"high\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure IAM Privilege Escalation Chain — overview",
         "Microsoft Entra ID — Sign-ins & Risk"
@@ -35,29 +40,34 @@
     },
     {
       "id": "cloudloadgen-azure-iam-owner-assignment",
-      "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — Owner Role Assignment",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.activity_log\"}},{\"wildcard\":{\"azure.activity_log.operation_name\":\"*roleAssignments/write*\"}},{\"term\":{\"azure.activity_log.role_definition\":\"Owner\"}}]}}}",
-        "index": ["logs-azure.activitylogs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — Owner Role Assignment",
+        "description": "An Owner role assignment was written — very high signal.",
+        "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "azure-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.activitylogs* | WHERE event.dataset == \"azure.activity_log\" AND azure.activity_log.operation_name LIKE \"*roleAssignments/write*\" AND azure.activity_log.role_definition == \"Owner\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure IAM Privilege Escalation Chain — overview",
         "Azure Activity Log — Operations & Failures"
@@ -66,29 +76,34 @@
     },
     {
       "id": "cloudloadgen-azure-iam-subscription-enum",
-      "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — Subscription Enumeration",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.activity_log\"}},{\"wildcard\":{\"azure.activity_log.operation_name\":\"*subscriptions/read*\"}}]}}}",
-        "index": ["logs-azure.activitylogs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — Subscription Enumeration",
+        "description": "Repeated or suspicious subscription read activity from Activity Logs.",
+        "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "azure-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.activitylogs* | WHERE event.dataset == \"azure.activity_log\" AND azure.activity_log.operation_name LIKE \"*subscriptions/read*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure IAM Privilege Escalation Chain — overview",
         "Azure Activity Log — Operations & Failures"
@@ -97,29 +112,34 @@
     },
     {
       "id": "cloudloadgen-azure-iam-full-chain",
-      "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — High Volume Entra Risk and IAM Activity Log Events",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [2],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"term\":{\"azure.entra_id.riskLevel\":\"high\"}},{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.activity_log\"}},{\"bool\":{\"should\":[{\"wildcard\":{\"azure.activity_log.operation_name\":\"*roleAssignments*\"}},{\"wildcard\":{\"azure.activity_log.operation_name\":\"*roleDefinitions*\"}},{\"wildcard\":{\"azure.activity_log.operation_name\":\"*Microsoft.Authorization*\"}}],\"minimum_should_match\":1}}]}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-azure.entra_id*", "logs-azure.activitylogs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure IAM PrivEsc Chain — High Volume Entra Risk and IAM Activity Log Events",
+        "description": "**Apex rule — treat as confirmed privilege escalation.**",
+        "tags": ["cloudloadgen", "azure-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "azure-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.entra_id*, logs-azure.activitylogs* | WHERE (azure.entra_id.riskLevel == \"high\" OR (event.dataset == \"azure.activity_log\" AND (azure.activity_log.operation_name LIKE \"*roleAssignments*\" OR azure.activity_log.operation_name LIKE \"*roleDefinitions*\" OR azure.activity_log.operation_name LIKE \"*Microsoft.Authorization*\"))) | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 2"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure IAM Privilege Escalation Chain — overview",
         "Microsoft Entra ID — Sign-ins & Risk",

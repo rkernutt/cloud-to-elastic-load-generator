@@ -313,6 +313,6 @@ A gap in the histogram indicates the period when logging was stopped.
 
 ## See also
 
-- [Security Finding Chain runbook (stack rules)](./security-finding-chain-alerts.md) — the chain-scenario `.es-query` rules for GuardDuty/Security Hub.
+- [Security Finding Chain runbook (stack rules)](./security-finding-chain-alerts.md) — the chain-scenario Universal Alerting rules for GuardDuty/Security Hub.
 - [SOC Demo Setup](../SOC-DEMO-SETUP.md) — full walkthrough using these rules with Attack Discovery and Agent Builder.
 - [Workflow deployment guide](../workflow-deployment.md) — the security alert enrichment workflow adds CMDB context to notifications.

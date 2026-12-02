@@ -370,6 +370,6 @@ FROM logs-aws.cloudtrail-*,logs-aws.guardduty-*,logs-aws.vpcflow-*
 
 ## See also
 
-- [IAM PrivEsc Chain runbook (stack rules)](./iam-privesc-chain-alerts.md) — the chain-scenario `.es-query` rules overlap with these detection rules.
+- [IAM PrivEsc Chain runbook (stack rules)](./iam-privesc-chain-alerts.md) — the chain-scenario Universal Alerting rules overlap with these detection rules.
 - [SOC Demo Setup](../SOC-DEMO-SETUP.md) — full walkthrough using these rules with Attack Discovery and Agent Builder.
 - [Workflow deployment guide](../workflow-deployment.md) — the security alert enrichment workflow adds CMDB context (IP, hostname, owner) to every notification.

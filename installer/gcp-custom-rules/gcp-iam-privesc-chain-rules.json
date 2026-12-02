@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-gcp-iam-sa-key-creation",
-      "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — Service Account Key Creation",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"wildcard\":{\"gcp.cloud_audit.method_name\":\"*CreateServiceAccountKey*\"}}]}}}",
-        "index": ["logs-gcp.audit*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — Service Account Key Creation",
+        "description": "A non-admin created a new service account key.",
+        "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.audit* | WHERE gcp.cloud_audit.method_name LIKE \"*CreateServiceAccountKey*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP IAM Privilege Escalation Chain — overview",
         "GCP Cloud Audit Logs — API Activity"
@@ -35,29 +40,34 @@
     },
     {
       "id": "cloudloadgen-gcp-iam-policy-change",
-      "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — SetIamPolicy",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"wildcard\":{\"gcp.cloud_audit.method_name\":\"*SetIamPolicy*\"}}]}}}",
-        "index": ["logs-gcp.audit*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — SetIamPolicy",
+        "description": "A non-admin granted roles/owner (or broad IAM) via SetIamPolicy — very high signal.",
+        "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.audit* | WHERE gcp.cloud_audit.method_name LIKE \"*SetIamPolicy*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP IAM Privilege Escalation Chain — overview",
         "GCP Cloud Audit Logs — API Activity"
@@ -66,29 +76,34 @@
     },
     {
       "id": "cloudloadgen-gcp-iam-token-generation",
-      "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — GenerateAccessToken",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"wildcard\":{\"gcp.cloud_audit.method_name\":\"*GenerateAccessToken*\"}}]}}}",
-        "index": ["logs-gcp.audit*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — GenerateAccessToken",
+        "description": "Access-token generation (or related impersonation such as SignJwt) was tagged as privilege escalation.",
+        "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.audit* | WHERE gcp.cloud_audit.method_name LIKE \"*GenerateAccessToken*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP IAM Privilege Escalation Chain — overview",
         "GCP Cloud Audit Logs — API Activity"
@@ -97,29 +112,34 @@
     },
     {
       "id": "cloudloadgen-gcp-iam-full-chain",
-      "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — High Volume of Sensitive IAM API Calls",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [3],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"wildcard\":{\"gcp.cloud_audit.method_name\":\"*CreateServiceAccountKey*\"}},{\"wildcard\":{\"gcp.cloud_audit.method_name\":\"*SetIamPolicy*\"}},{\"wildcard\":{\"gcp.cloud_audit.method_name\":\"*GenerateAccessToken*\"}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-gcp.audit*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP IAM PrivEsc Chain — High Volume of Sensitive IAM API Calls",
+        "description": "**Apex rule — treat as confirmed privilege escalation.**",
+        "tags": ["cloudloadgen", "gcp-iam-privesc-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-iam-privesc-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.audit* | WHERE (gcp.cloud_audit.method_name LIKE \"*CreateServiceAccountKey*\" OR gcp.cloud_audit.method_name LIKE \"*SetIamPolicy*\" OR gcp.cloud_audit.method_name LIKE \"*GenerateAccessToken*\") | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 3"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP IAM Privilege Escalation Chain — overview",
         "GCP Cloud Audit Logs — API Activity"

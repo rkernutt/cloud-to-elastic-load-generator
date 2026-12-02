@@ -10,7 +10,7 @@
  *     aws/
  *       pipelines/   — one JSON per ingest pipeline (PUT _ingest/pipeline/{id})
  *       ml-jobs/     — one JSON per ML job (PUT _ml/anomaly_detectors/{id})
- *       rules/       — one JSON per alerting rule (POST api/alerting/rule)
+ *       rules/       — one JSON per Universal Alerting rule (PUT api/alerting/v2/rules/{id})
  *       dashboards/  — one JSON per Kibana dashboard (saved-object NDJSON)
  *     gcp/           — same structure
  *     azure/         — same structure
@@ -19,7 +19,8 @@
 import { mkdir, writeFile, readFile, readdir, copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildArtifactsFromRelatedDashboards } from "./_lib/dashboardId.mjs";
+import { dashboardSavedObjectId } from "./_lib/dashboardId.mjs";
+import { universalRuleRequestBody } from "./_lib/universalAlert.mjs";
 
 const ROOT = join(fileURLToPath(import.meta.url), "../..");
 const ASSETS = join(ROOT, "assets");
@@ -136,25 +137,15 @@ async function exportRules(cloud) {
     const data = JSON.parse(await readFile(join(ruleDir, file), "utf-8"));
     const rules = data.rules || [];
     for (const rule of rules) {
-      const { id, relatedDashboards, investigationGuide, ...ruleBody } = rule;
-      // Translate `relatedDashboards` and `investigationGuide` into the
-      // Kibana `artifacts` shape (ready to POST).
-      const dashArtifacts = buildArtifactsFromRelatedDashboards(relatedDashboards);
-      const guideArtifact = investigationGuide
-        ? { investigationGuide: { blob: investigationGuide } }
-        : {};
-      const finalArtifacts =
-        dashArtifacts || investigationGuide ? { ...(dashArtifacts || {}), ...guideArtifact } : null;
       const out = {
         _meta: {
-          rule_id: id,
+          rule_id: rule.id,
           group: data.group,
-          api: "POST /api/alerting/rule",
+          api: "PUT /api/alerting/v2/rules/{id}",
         },
-        ...ruleBody,
-        ...(finalArtifacts ? { artifacts: finalArtifacts } : {}),
+        ...universalRuleRequestBody(rule, dashboardSavedObjectId),
       };
-      const filename = `${safeFilename(id || rule.name)}.json`;
+      const filename = `${safeFilename(rule.id || rule.metadata?.name || rule.name)}.json`;
       await writeJson(join(outDir, filename), out);
       count++;
     }

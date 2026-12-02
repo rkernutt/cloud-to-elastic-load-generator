@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-azure-data-pipeline-failure-rate",
-      "name": "[CloudLoadGen] Azure Data Pipeline — High Failure Rate",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [3],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.data_factory\"}},{\"term\":{\"event.outcome\":\"failure\"}}]}}}",
-        "index": ["logs-azure.data_factory*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Data Pipeline — High Failure Rate",
+        "description": "The orchestrator is logging more failures than normal.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.data_factory* | WHERE event.dataset == \"azure.data_factory\" AND event.outcome == \"failure\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 3"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure Data & Analytics Pipeline — overview",
         "Azure Data Factory — overview"
@@ -35,29 +40,34 @@
     },
     {
       "id": "cloudloadgen-azure-data-pipeline-null-data",
-      "name": "[CloudLoadGen] Azure Data Pipeline — Null/Empty Data Detected",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.synapse\"}},{\"term\":{\"azure.synapse.rows_returned\":0}}]}}}",
-        "index": ["logs-azure.synapse*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Data Pipeline — Null/Empty Data Detected",
+        "description": "A query returned zero rows — the upstream load may have silently failed.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.synapse* | WHERE event.dataset == \"azure.synapse\" AND azure.synapse.rows_returned == 0 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure Data & Analytics Pipeline — overview",
         "Azure Synapse Workspace — overview"
@@ -66,29 +76,34 @@
     },
     {
       "id": "cloudloadgen-azure-data-pipeline-databricks-error",
-      "name": "[CloudLoadGen] Azure Data Pipeline — Databricks/Spark Processing Error",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.databricks\"}},{\"exists\":{\"field\":\"error.type\"}}]}}}",
-        "index": ["logs-azure.databricks*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Data Pipeline — Databricks/Spark Processing Error",
+        "description": "The compute cluster is logging exceptions.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.databricks* | WHERE event.dataset == \"azure.databricks\" AND error.type IS NOT NULL | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure Data & Analytics Pipeline — overview",
         "Azure Databricks — overview"
@@ -97,29 +112,34 @@
     },
     {
       "id": "cloudloadgen-azure-data-pipeline-blob-format-error",
-      "name": "[CloudLoadGen] Azure Data Pipeline — Blob Source File Format Error",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.blob_storage\"}},{\"bool\":{\"should\":[{\"wildcard\":{\"azure.blob_storage.blob_name\":{\"value\":\"*%*\"}}},{\"bool\":{\"must_not\":{\"wildcard\":{\"azure.blob_storage.blob_name\":{\"value\":\"*.avro\"}}}}}]}}]}}}",
-        "index": ["logs-azure.blob_storage*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Data Pipeline — Blob Source File Format Error",
+        "description": "An unexpected file format landed in the source container.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.blob_storage* | WHERE event.dataset == \"azure.blob_storage\" AND (azure.blob_storage.blob_name LIKE \"*%*\" OR NOT (azure.blob_storage.blob_name LIKE \"*.avro\")) | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure Data & Analytics Pipeline — overview",
         "Azure Blob Storage — overview"
@@ -128,29 +148,34 @@
     },
     {
       "id": "cloudloadgen-azure-data-pipeline-slow-run",
-      "name": "[CloudLoadGen] Azure Data Pipeline — Slow Pipeline Run (>60s)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"azure.data_factory\"}},{\"term\":{\"azure.data_factory.activity_name\":\"pipeline_complete\"}},{\"range\":{\"azure.data_factory.duration_ms\":{\"gt\":60000}}}]}}}",
-        "index": ["logs-azure.data_factory*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Azure Data Pipeline — Slow Pipeline Run (>60s)",
+        "description": "A pipeline exceeded its informal SLA.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-azure.data_factory* | WHERE event.dataset == \"azure.data_factory\" AND azure.data_factory.activity_name == \"pipeline_complete\" AND azure.data_factory.duration_ms > 60000 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Azure Data & Analytics Pipeline — overview",
         "Azure Data Factory — overview"

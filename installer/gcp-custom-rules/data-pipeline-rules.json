@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-gcp-data-pipeline-failure-rate",
-      "name": "[CloudLoadGen] GCP Data Pipeline — High Failure Rate",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [3],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"gcp.composer\"}},{\"term\":{\"event.outcome\":\"failure\"}}]}}}",
-        "index": ["logs-gcp.composer*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Data Pipeline — High Failure Rate",
+        "description": "The orchestrator is logging more failures than normal.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.composer* | WHERE event.dataset == \"gcp.composer\" AND event.outcome == \"failure\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 3"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP Data & Analytics Pipeline — overview",
         "GCP Composer — Airflow DAGs & Scheduler"
@@ -35,29 +40,34 @@
     },
     {
       "id": "cloudloadgen-gcp-data-pipeline-null-data",
-      "name": "[CloudLoadGen] GCP Data Pipeline — Null/Empty Data Detected",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"gcp.bigquery\"}},{\"term\":{\"gcp.bigquery.rows_returned\":0}}]}}}",
-        "index": ["logs-gcp.bigquery*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Data Pipeline — Null/Empty Data Detected",
+        "description": "A query returned zero rows — the upstream load may have silently failed.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.bigquery* | WHERE event.dataset == \"gcp.bigquery\" AND gcp.bigquery.rows_returned == 0 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP Data & Analytics Pipeline — overview",
         "GCP BigQuery — Jobs & Slot Usage"
@@ -66,57 +76,67 @@
     },
     {
       "id": "cloudloadgen-gcp-data-pipeline-dataproc-error",
-      "name": "[CloudLoadGen] GCP Data Pipeline — Dataproc/Spark Processing Error",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"gcp.dataproc\"}},{\"exists\":{\"field\":\"error.type\"}}]}}}",
-        "index": ["logs-gcp.dataproc*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Data Pipeline — Dataproc/Spark Processing Error",
+        "description": "The compute cluster is logging exceptions.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.dataproc* | WHERE event.dataset == \"gcp.dataproc\" AND error.type IS NOT NULL | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["GCP Data & Analytics Pipeline — overview", "GCP Dataproc — overview"],
       "investigationGuide": "# Dataproc/Spark Processing Error\n\nThe compute cluster is logging exceptions.\n\n## Triage\n1. Classify errors: `FROM logs-gcp.dataproc-* | WHERE @timestamp > NOW() - 1h AND error.type IS NOT NULL | STATS errors = COUNT(*) BY error.type, gcp.dataproc.cluster_name | SORT errors DESC | LIMIT 20`\n2. Same host failing = infra; many hosts same error = code/data\n3. Check if High Failure Rate also fired\n\n## Escalate when\n- Multiple clusters affected\n- Same error after cluster restart"
     },
     {
       "id": "cloudloadgen-gcp-data-pipeline-gcs-format-error",
-      "name": "[CloudLoadGen] GCP Data Pipeline — GCS Source File Format Error",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"gcp.gcs\"}},{\"bool\":{\"should\":[{\"wildcard\":{\"gcp.gcs.object_name\":{\"value\":\"*%*\"}}},{\"bool\":{\"must_not\":{\"wildcard\":{\"gcp.gcs.object_name\":{\"value\":\"*.avro\"}}}}}]}}]}}}",
-        "index": ["logs-gcp.gcs*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Data Pipeline — GCS Source File Format Error",
+        "description": "An unexpected file format landed in the source bucket.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.gcs* | WHERE event.dataset == \"gcp.gcs\" AND (gcp.gcs.object_name LIKE \"*%*\" OR NOT (gcp.gcs.object_name LIKE \"*.avro\")) | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP Data & Analytics Pipeline — overview",
         "GCP Cloud Storage — overview"
@@ -125,29 +145,34 @@
     },
     {
       "id": "cloudloadgen-gcp-data-pipeline-slow-run",
-      "name": "[CloudLoadGen] GCP Data Pipeline — Slow Pipeline Run (>60s)",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-pipeline"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 30,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"gcp.composer\"}},{\"term\":{\"gcp.composer.task_id\":\"dag_complete\"}},{\"range\":{\"gcp.composer.duration_ms\":{\"gt\":60000}}}]}}}",
-        "index": ["logs-gcp.composer*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Data Pipeline — Slow Pipeline Run (>60s)",
+        "description": "A DAG exceeded its informal SLA.",
+        "tags": ["cloudloadgen", "data-pipeline"],
+        "routing_tags": ["cloudloadgen", "data-pipeline"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "30m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.composer* | WHERE event.dataset == \"gcp.composer\" AND gcp.composer.task_id == \"dag_complete\" AND gcp.composer.duration_ms > 60000 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP Data & Analytics Pipeline — overview",
         "GCP Composer — Airflow DAGs & Scheduler"

@@ -4,57 +4,67 @@
   "rules": [
     {
       "id": "cloudloadgen-aws-exfil-guardduty-alert",
-      "name": "[CloudLoadGen] Data Exfil Chain — GuardDuty Exfiltration Finding",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-exfil-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.guardduty\"}},{\"wildcard\":{\"aws.guardduty.type\":\"Exfiltration*\"}}]}}}",
-        "index": ["logs-aws.guardduty*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Exfil Chain — GuardDuty Exfiltration Finding",
+        "description": "The cloud threat detector flagged an exfiltration action — highest-fidelity signal.",
+        "tags": ["cloudloadgen", "data-exfil-chain"],
+        "routing_tags": ["cloudloadgen", "data-exfil-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.guardduty* | WHERE event.dataset == \"aws.guardduty\" AND aws.guardduty.type LIKE \"Exfiltration*\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["Data Exfiltration Chain — overview", "Amazon GuardDuty — Findings"],
       "investigationGuide": "# GuardDuty Exfiltration Finding\n\nThe cloud threat detector flagged an exfiltration action — highest-fidelity signal.\n\n## Triage\n1. Identify principal: `FROM logs-aws.guardduty-* | WHERE @timestamp > NOW() - 1h AND aws.guardduty.type LIKE \"Exfiltration*\" | KEEP @timestamp, aws.guardduty.type, aws.guardduty.severity.value, source.ip, destination.ip | SORT @timestamp DESC`\n2. Check if principal still has active sessions\n3. Rotate credentials immediately if confirmed\n\n## Escalate when\n- Always page security on-call for Exfiltration findings\n- Principal has access to customer-data buckets"
     },
     {
       "id": "cloudloadgen-aws-exfil-high-egress",
-      "name": "[CloudLoadGen] Data Exfil Chain — VPC Flow High Egress Bytes",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-exfil-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.vpcflow\"}},{\"term\":{\"network.direction\":\"egress\"}},{\"range\":{\"aws.vpcflow.bytes\":{\"gt\":52428800}}}]}}}",
-        "index": ["logs-aws.vpcflow*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Exfil Chain — VPC Flow High Egress Bytes",
+        "description": "A single flow shipped >50 MiB outbound.",
+        "tags": ["cloudloadgen", "data-exfil-chain"],
+        "routing_tags": ["cloudloadgen", "data-exfil-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.vpcflow* | WHERE event.dataset == \"aws.vpcflow\" AND network.direction == \"egress\" AND aws.vpcflow.bytes > 52428800 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data Exfiltration Chain — overview",
         "AWS VPC Flow Logs — Traffic & Denials"
@@ -63,29 +73,34 @@
     },
     {
       "id": "cloudloadgen-aws-exfil-s3-mass-access",
-      "name": "[CloudLoadGen] Data Exfil Chain — S3 GetObject With High Additional Event Count",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-exfil-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.cloudtrail\"}},{\"term\":{\"event.action\":\"GetObject\"}},{\"range\":{\"aws.cloudtrail.additional_event_count\":{\"gt\":100}}}]}}}",
-        "index": ["logs-aws.cloudtrail*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Exfil Chain — S3 GetObject With High Additional Event Count",
+        "description": "A principal pulled 100+ objects programmatically.",
+        "tags": ["cloudloadgen", "data-exfil-chain"],
+        "routing_tags": ["cloudloadgen", "data-exfil-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.cloudtrail* | WHERE event.dataset == \"aws.cloudtrail\" AND event.action == \"GetObject\" AND aws.cloudtrail.additional_event_count > 100 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "Data Exfiltration Chain — overview",
         "AWS CloudTrail — API Activity",
@@ -95,29 +110,34 @@
     },
     {
       "id": "cloudloadgen-aws-exfil-full-chain",
-      "name": "[CloudLoadGen] Data Exfil Chain — Full Chain Correlation",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "data-exfil-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [2],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.guardduty\"}},{\"wildcard\":{\"aws.guardduty.type\":\"Exfiltration*\"}}]}},{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.cloudtrail\"}},{\"term\":{\"event.action\":\"GetObject\"}},{\"range\":{\"aws.cloudtrail.additional_event_count\":{\"gt\":100}}}]}},{\"bool\":{\"filter\":[{\"term\":{\"event.dataset\":\"aws.vpcflow\"}},{\"term\":{\"network.direction\":\"egress\"}},{\"range\":{\"aws.vpcflow.bytes\":{\"gt\":52428800}}}]}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-aws.guardduty*", "logs-aws.vpcflow*", "logs-aws.cloudtrail*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] Data Exfil Chain — Full Chain Correlation",
+        "description": "**Treat as confirmed incident until proven otherwise.** Multiple exfiltration signals co-occurred.",
+        "tags": ["cloudloadgen", "data-exfil-chain"],
+        "routing_tags": ["cloudloadgen", "data-exfil-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-aws.guardduty*, logs-aws.vpcflow*, logs-aws.cloudtrail* | WHERE ((event.dataset == \"aws.guardduty\" AND aws.guardduty.type LIKE \"Exfiltration*\") OR (event.dataset == \"aws.cloudtrail\" AND event.action == \"GetObject\" AND aws.cloudtrail.additional_event_count > 100) OR (event.dataset == \"aws.vpcflow\" AND network.direction == \"egress\" AND aws.vpcflow.bytes > 52428800)) | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 2"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["Data Exfiltration Chain — overview"],
       "investigationGuide": "# Full Chain Correlation — Data Exfiltration\n\n**Treat as confirmed incident until proven otherwise.** Multiple exfiltration signals co-occurred.\n\n## Triage\n1. Page on-call security lead immediately\n2. Correlate: `FROM logs-aws.guardduty-*, logs-aws.vpcflow-*, logs-aws.cloudtrail-* | WHERE @timestamp > NOW() - 30m | WHERE (event.dataset == \"aws.guardduty\" AND aws.guardduty.type LIKE \"Exfiltration*\") OR (event.dataset == \"aws.vpcflow\" AND network.direction == \"egress\" AND aws.vpcflow.bytes > 52428800) OR (event.dataset == \"aws.cloudtrail\" AND event.action == \"GetObject\" AND aws.cloudtrail.additional_event_count > 100) | KEEP @timestamp, event.dataset, user.name, source.ip | SORT @timestamp ASC`\n3. Contain: rotate credentials, block destination IP\n\n## Escalate when\n- **Always.** This is the page-the-CISO bar."
     }

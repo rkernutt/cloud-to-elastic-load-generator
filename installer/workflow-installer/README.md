@@ -30,10 +30,11 @@ in-browser behaviour so the wizard and the CLI stay in sync:
 
 ## What this installer does NOT do
 
-- It does **not** attach the workflow to any alerting rule. Every
-  Cloud Loadgen alerting rule ships with `"actions": []` and the installer
-  never modifies rules. After install, attach the workflow per rule under
-  **Stack Management → Rules → \<rule\> → Actions → Workflow**.
+- It does **not** create an action policy. Universal Alerting rules do
+  not store notification actions, and the installer never modifies rules.
+  After install, create a policy under **Observability → Alerting →
+  Action policies** that matches a routing tag such as `data-pipeline`
+  or `cloudloadgen` and invokes the workflow.
 - It does **not** lock you into the email channel. The default
   `notify_email` step is the simplest path on Cloud Hosted / Serverless,
   but the YAML ships Slack / Teams / PagerDuty / ServiceNow ITSM /

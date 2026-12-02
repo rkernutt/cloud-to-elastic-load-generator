@@ -4,29 +4,34 @@
   "rules": [
     {
       "id": "cloudloadgen-gcp-security-scc-high-severity",
-      "name": "[CloudLoadGen] GCP Security Finding Chain — SCC HIGH/CRITICAL",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"term\":{\"gcp.security_command_center.severity\":\"HIGH\"}},{\"term\":{\"gcp.security_command_center.severity\":\"CRITICAL\"}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-gcp.scc*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Security Finding Chain — SCC HIGH/CRITICAL",
+        "description": "Security Command Center raised a HIGH or CRITICAL finding.",
+        "tags": ["cloudloadgen", "gcp-security-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.scc* | WHERE (gcp.security_command_center.severity == \"HIGH\" OR gcp.security_command_center.severity == \"CRITICAL\") | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP Security Finding Chain — overview",
         "GCP Security Command Center — overview"
@@ -35,57 +40,67 @@
     },
     {
       "id": "cloudloadgen-gcp-security-chain-burst",
-      "name": "[CloudLoadGen] GCP Security Finding Chain — Multi-Stage Chain Burst",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [2],
-        "thresholdComparator": ">",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"term\":{\"event.dataset\":\"gcp.scc\"}},{\"term\":{\"data_stream.dataset\":\"gcp.scc\"}}],\"minimum_should_match\":1}},{\"term\":{\"event.kind\":\"alert\"}}]}},{\"bool\":{\"filter\":[{\"bool\":{\"should\":[{\"term\":{\"event.dataset\":\"gcp.secops\"}},{\"term\":{\"data_stream.dataset\":\"gcp.secops\"}}],\"minimum_should_match\":1}},{\"exists\":{\"field\":\"gcp.security_operations.action_type\"}}]}}],\"minimum_should_match\":1}}]}}}",
-        "index": ["logs-gcp.scc*", "logs-gcp.secops*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Security Finding Chain — Multi-Stage Chain Burst",
+        "description": "Multiple alert-class docs across SCC, SecOps, or related stores in a short window.",
+        "tags": ["cloudloadgen", "gcp-security-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.scc*, logs-gcp.secops* | WHERE (((event.dataset == \"gcp.scc\" OR data_stream.dataset == \"gcp.scc\") AND event.kind == \"alert\") OR ((event.dataset == \"gcp.secops\" OR data_stream.dataset == \"gcp.secops\") AND gcp.security_operations.action_type IS NOT NULL)) | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits > 2"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": ["GCP Security Finding Chain — overview"],
       "investigationGuide": "# Multi-Stage Chain Burst\n\nMultiple alert-class docs across SCC, SecOps, or related stores in a short window.\n\n## Triage\n1. Source breakdown: `FROM logs-gcp.scc-*, logs-gcp.secops-*, logs-gcp.securitylake-* | WHERE @timestamp > NOW() - 30m AND event.kind == \"alert\" | STATS findings = COUNT(*) BY event.dataset | SORT findings DESC`\n2. One source spiking = less interesting; three = investigate\n3. Check for shared source.ip or user.name\n\n## Escalate when\n- Spike crosses three or more sources with shared pivot\n- Includes HIGH/CRITICAL severity findings"
     },
     {
       "id": "cloudloadgen-gcp-security-secops-case-created",
-      "name": "[CloudLoadGen] GCP Security Finding Chain — SecOps Case Created",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"gcp.security_operations.action_type\":\"CASE_CREATED\"}}]}}}",
-        "index": ["logs-gcp.secops*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Security Finding Chain — SecOps Case Created",
+        "description": "A SecOps case was opened — validate scope and SCC posture around the same window.",
+        "tags": ["cloudloadgen", "gcp-security-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.secops* | WHERE gcp.security_operations.action_type == \"CASE_CREATED\" | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP Security Finding Chain — overview",
         "GCP Security Operations (SecOps) — overview"
@@ -94,29 +109,34 @@
     },
     {
       "id": "cloudloadgen-gcp-security-secops-high-match",
-      "name": "[CloudLoadGen] GCP Security Finding Chain — SecOps High Match Volume",
-      "rule_type_id": ".es-query",
-      "consumer": "alerts",
-      "schedule": {
-        "interval": "5m"
-      },
-      "tags": ["cloudloadgen", "gcp-security-chain"],
       "enabled": false,
-      "params": {
-        "searchType": "esQuery",
-        "timeWindowSize": 15,
-        "timeWindowUnit": "m",
-        "threshold": [1],
-        "thresholdComparator": ">=",
-        "size": 100,
-        "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"range\":{\"gcp.secops_detection.matched_events_count\":{\"gt\":100}}}]}}}",
-        "index": ["logs-gcp.secops*"],
-        "timeField": "@timestamp",
-        "aggType": "count",
-        "excludeHitsFromPreviousRun": false
+      "kind": "alert",
+      "metadata": {
+        "name": "[CloudLoadGen] GCP Security Finding Chain — SecOps High Match Volume",
+        "description": "Burst of findings with external source IPs — likely external scanner or attacker.",
+        "tags": ["cloudloadgen", "gcp-security-chain"],
+        "routing_tags": ["cloudloadgen", "gcp-security-chain"]
       },
-      "actions": [],
-      "notify_when": "onActiveAlert",
+      "schedule": {
+        "every": "5m",
+        "lookback": "15m"
+      },
+      "time_field": "@timestamp",
+      "recovery": {
+        "strategy": "no_breach"
+      },
+      "no_data": {
+        "strategy": "ignore"
+      },
+      "query": {
+        "base": "FROM logs-gcp.secops* | WHERE gcp.secops_detection.matched_events_count > 100 | STATS hits = COUNT(*)",
+        "breach": {
+          "segment": "WHERE hits >= 1"
+        }
+      },
+      "builder": {
+        "type": "threshold"
+      },
       "relatedDashboards": [
         "GCP Security Finding Chain — overview",
         "GCP Security Operations (SecOps) — overview"

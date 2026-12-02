@@ -9,6 +9,10 @@ import type {
   SecurityDetectionRuleFile,
 } from "./types";
 import {
+  ALERTING_V2_RULE_PATH,
+  universalRuleRequestBody,
+} from "../../scripts/_lib/universalAlert.mjs";
+import {
   buildDashboardSavedObjectPayload,
   dashboardDefToImportNdjsonLine,
   dashboardDefToSavedObjectId,
@@ -751,6 +755,34 @@ export async function runSetupInstall(opts: {
     }
   };
 
+  const deleteClassicAlertRule = async (
+    kb: string,
+    key: string,
+    spacePath: (path: string) => string,
+    ruleId: string
+  ) => {
+    try {
+      const classicPath = spacePath(`/api/alerting/rule/${encodeURIComponent(ruleId)}`);
+      const existing = await proxyCall({
+        baseUrl: kb,
+        apiKey: key,
+        path: classicPath,
+        method: "GET",
+        allow404: true,
+      });
+      if (!existing || typeof existing !== "object" || !("id" in existing)) return;
+      await proxyCall({
+        baseUrl: kb,
+        apiKey: key,
+        path: classicPath,
+        method: "DELETE",
+      });
+      addLog(`  — removed classic alerting rule ${ruleId}`, "info");
+    } catch {
+      // A 9.6 deployment may not have the classic rule, or the classic API may be unavailable.
+    }
+  };
+
   const installAlertRules = async () => {
     const entries: AlertRuleEntry[] = alertRuleFiles.flatMap((f) => f.rules);
     if (entries.length === 0) return;
@@ -777,7 +809,7 @@ export async function runSetupInstall(opts: {
     }
 
     for (const rule of entries) {
-      const rulePath = sp(`/api/alerting/rule/${encodeURIComponent(rule.id)}`);
+      const rulePath = sp(`${ALERTING_V2_RULE_PATH}/${encodeURIComponent(rule.id)}`);
       try {
         const existing = await proxyCall({
           baseUrl: kb,
@@ -792,7 +824,8 @@ export async function runSetupInstall(opts: {
           "id" in (existing as Record<string, unknown>)
         ) {
           skipped++;
-          addLog(`  — ${rule.name}: already exists, skipping`, "info");
+          addLog(`  — ${rule.metadata.name}: already exists, skipping`, "info");
+          await deleteClassicAlertRule(kb, apiKey, sp, rule.id);
           continue;
         }
       } catch {
@@ -800,50 +833,39 @@ export async function runSetupInstall(opts: {
       }
 
       try {
-        const { id: _id, relatedDashboards, investigationGuide: _guide, ...body } = rule;
-        // Resolve linked dashboards into the `artifacts` block
-        // (Kibana 8.19 / 9.1+; older versions ignore it).
-        // investigationGuide is stripped — the .es-query rule type does not
-        // support artifacts.investigationGuide; guides live in the KB index
-        // and docs/runbooks/ instead.
-        const dashboardIds: Array<{ id: string }> = [];
-        if (relatedDashboards && relatedDashboards.length > 0) {
-          for (const title of relatedDashboards) {
-            const id = dashboardTitleToId.get(title);
-            if (id) dashboardIds.push({ id });
-          }
-        }
-        const artifacts: Record<string, unknown> = {};
-        if (dashboardIds.length > 0) artifacts.dashboards = dashboardIds;
-        const ruleBody: Record<string, unknown> =
-          Object.keys(artifacts).length > 0 ? { ...body, artifacts } : { ...body };
+        const ruleBody = universalRuleRequestBody(rule, (title: string) =>
+          dashboardTitleToId.get(title)
+        ) as Record<string, unknown>;
+        const dashboardCount = Array.isArray(ruleBody.artifacts)
+          ? (ruleBody.artifacts as Array<{ type?: string }>).filter((a) => a.type === "dashboard")
+              .length
+          : 0;
         await proxyCall({
           baseUrl: kb,
           apiKey,
           path: rulePath,
-          method: "POST",
+          method: "PUT",
           body: ruleBody,
         });
         ok++;
-        totalDashboardsLinked += dashboardIds.length;
-        const suffixParts: string[] = [];
-        if (dashboardIds.length > 0)
-          suffixParts.push(
-            `${dashboardIds.length} dashboard${dashboardIds.length === 1 ? "" : "s"}`
-          );
-        const linkSuffix = suffixParts.length > 0 ? ` (${suffixParts.join(", ")})` : "";
-        addLog(`  ✓ ${rule.name}${linkSuffix}`, "ok");
+        totalDashboardsLinked += dashboardCount;
+        const linkSuffix =
+          dashboardCount > 0
+            ? ` (${dashboardCount} dashboard${dashboardCount === 1 ? "" : "s"})`
+            : "";
+        addLog(`  ✓ ${rule.metadata.name}${linkSuffix}`, "ok");
+        await deleteClassicAlertRule(kb, apiKey, sp, rule.id);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg.includes("already exists") || msg.includes("409")) {
           skipped++;
-          addLog(`  — ${rule.name}: already exists`, "info");
+          addLog(`  — ${rule.metadata.name}: already exists`, "info");
         } else if (isKibanaFeatureUnavailable(msg)) {
           fail++;
-          addLog(`  ⚠ ${rule.name}: ${kibanaFeatureBlockedExplanation(msg)}`, "warn");
+          addLog(`  ⚠ ${rule.metadata.name}: ${kibanaFeatureBlockedExplanation(msg)}`, "warn");
         } else {
           fail++;
-          addLog(`  ✗ ${rule.name}: ${msg}`, "error");
+          addLog(`  ✗ ${rule.metadata.name}: ${msg}`, "error");
         }
       }
     }
@@ -870,14 +892,14 @@ export async function runSetupInstall(opts: {
         await proxyCall({
           baseUrl: kb,
           apiKey,
-          path: sp(`/api/alerting/rule/${encodeURIComponent(rule.id)}/_enable`),
+          path: sp(`${ALERTING_V2_RULE_PATH}/${encodeURIComponent(rule.id)}/_enable`),
           method: "POST",
           body: {},
         });
         ok++;
       } catch (e) {
         fail++;
-        addLog(`  ✗ Enable "${rule.name}": ${e}`, "error");
+        addLog(`  ✗ Enable "${rule.metadata.name}": ${e}`, "error");
       }
     }
     addLog(
